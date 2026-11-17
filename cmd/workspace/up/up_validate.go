@@ -14,6 +14,7 @@ import (
 	"github.com/devsy-org/devsy/pkg/flags/names"
 	"github.com/devsy-org/devsy/pkg/ide/opener"
 	"github.com/devsy-org/devsy/pkg/output"
+	"github.com/devsy-org/devsy/pkg/ssh/agentfilter"
 	"github.com/devsy-org/devsy/pkg/terminal"
 )
 
@@ -27,6 +28,9 @@ const (
 )
 
 func (cmd *UpCmd) validate() error {
+	if _, err := agentfilter.Normalize(cmd.SSHAgentKeys); err != nil {
+		return err
+	}
 	if err := cmd.validateInteractivePostStart(); err != nil {
 		return err
 	}

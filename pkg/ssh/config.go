@@ -37,6 +37,8 @@ type SSHConfigParams struct {
 	Command              string
 	GPGAgent             bool
 	AgentForwarding      bool
+	AgentSocket          string
+	ResolveAgentSocket   func() (string, error)
 	DevsyHome            string
 	Provider             string
 	TunnelPort           int // If > 0, use TCP tunnel mode instead of ProxyCommand
@@ -62,6 +64,13 @@ func ConfigureSSHConfig(params SSHConfigParams) error {
 	}
 	defer unlock()
 
+	agentSocket := params.AgentSocket
+	if params.ResolveAgentSocket != nil {
+		agentSocket, err = params.ResolveAgentSocket()
+		if err != nil {
+			return err
+		}
+	}
 	preferredHost := params.PreferredHost
 	if params.ResolvePreferredHost != nil {
 		preferredHost = params.ResolvePreferredHost()
@@ -78,6 +87,7 @@ func ConfigureSSHConfig(params SSHConfigParams) error {
 		command:         params.Command,
 		gpgagent:        params.GPGAgent,
 		agentForwarding: params.AgentForwarding,
+		agentSocket:     agentSocket,
 		devsyHome:       params.DevsyHome,
 		provider:        params.Provider,
 		tunnelPort:      params.TunnelPort,
@@ -108,6 +118,7 @@ type addHostParams struct {
 	command         string
 	gpgagent        bool
 	agentForwarding bool
+	agentSocket     string
 	devsyHome       string
 	provider        string
 	tunnelPort      int
@@ -237,11 +248,12 @@ func hostLine(canonicalHost, preferredHost string) string {
 	return "Host " + preferredHost + " " + canonicalHost
 }
 
-func (b *sshConfigBuilder) addSSHOptions(provider string, agentForwarding bool) *sshConfigBuilder {
-	forwardAgent := "no"
-	if agentForwarding {
-		forwardAgent = "yes"
-	}
+func (b *sshConfigBuilder) addSSHOptions(
+	provider string,
+	agentForwarding bool,
+	socket string,
+) *sshConfigBuilder {
+	forwardAgent := agentForwardingValue(agentForwarding, socket)
 	b.lines = append(b.lines,
 		"  ForwardAgent "+forwardAgent,
 		"  LogLevel error",
@@ -302,7 +314,7 @@ func buildProxyCommand(execPath string, params addHostParams) string {
 // buildSSHConfigLines creates the SSH config entry lines.
 func buildSSHConfigLines(params addHostParams, proxyCmd string) []string {
 	return newSSHConfigBuilder(params.host, params.preferredHost, params.ownerLine).
-		addSSHOptions(params.provider, params.agentForwarding).
+		addSSHOptions(params.provider, params.agentForwarding, params.agentSocket).
 		addProxyCommand(proxyCmd).
 		addUser(params.user, params.host).
 		build()
@@ -311,7 +323,7 @@ func buildSSHConfigLines(params addHostParams, proxyCmd string) []string {
 // buildTunnelConfigLines creates the SSH config entry lines for TCP tunnel mode.
 func buildTunnelConfigLines(params addHostParams) []string {
 	return newSSHConfigBuilder(params.host, params.preferredHost, params.ownerLine).
-		addSSHOptions(params.provider, params.agentForwarding).
+		addSSHOptions(params.provider, params.agentForwarding, params.agentSocket).
 		addTunnelConnection(params.tunnelPort).
 		addUser(params.user, params.host).
 		build()

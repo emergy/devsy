@@ -46,6 +46,7 @@ export interface Workspace {
   displayName?: string
   effectiveDisplayName?: string
   sshHostAlias?: string
+  sshAgentKeys?: string[]
   preferredSSHHost?: string
   canonicalSSHHost?: string
   pro?: WorkspacePlatformMetadata

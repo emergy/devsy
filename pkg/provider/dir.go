@@ -216,6 +216,7 @@ func SaveWorkspaceConfig(workspace *Workspace) error {
 	if err == nil && committed.UID == workspace.UID {
 		toSave.DisplayName = committed.DisplayName
 		toSave.SSHHostAlias = committed.SSHHostAlias
+		toSave.SSHAgentKeys = committed.SSHAgentKeys
 	}
 
 	return saveJSON(workspaceDir, WorkspaceConfigFile, &toSave, 0o644)

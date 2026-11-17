@@ -3,6 +3,7 @@
   "pages": [
     "create-a-workspace",
     "connect-to-a-workspace",
+    "ssh-agent-keys",
     "neovim",
     "file-sync",
     "devcontainer-json",

@@ -29,8 +29,9 @@ type Workspace struct {
 	// UID is used to identify this specific workspace
 	UID string `json:"uid,omitempty"`
 
-	DisplayName  string `json:"displayName,omitempty"`
-	SSHHostAlias string `json:"sshHostAlias,omitempty"`
+	DisplayName  string   `json:"displayName,omitempty"`
+	SSHHostAlias string   `json:"sshHostAlias,omitempty"`
+	SSHAgentKeys []string `json:"sshAgentKeys,omitempty"`
 
 	// Picture is the project social media image
 	Picture string `json:"picture,omitempty"`

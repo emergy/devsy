@@ -64,6 +64,9 @@ without opening the UI.
 
 ### SSH
 
+To restrict the forwarded agent to selected keys, see [SSH Agent Keys](./ssh-agent-keys.mdx).
+Forwarding remains unchanged unless a key selection is configured.
+
 SSH hosts include the **Devsy context name**. For example, the same `nginx`
 project can run in local Docker under context `local` and in remote Kubernetes
 under context `k3s-awx-cluster`:

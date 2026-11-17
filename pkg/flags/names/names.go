@@ -84,6 +84,7 @@ const (
 	ExpectedDisplayName  = "expected-display-name"
 	ExpectedSSHHostAlias = "expected-ssh-host-alias"
 	AgentForwarding      = "agent-forwarding"
+	SSHAgentKey          = "ssh-agent-key"
 	ReuseSSHAuthSock     = "reuse-ssh-auth-sock"
 	Stdio                = "stdio"
 	StartServices        = "start-services"

@@ -59,6 +59,7 @@ type UpCmd struct {
 	Sync               bool
 	runSyncCommand     func(context.Context, []string) ([]byte, error)
 
+	SSHAgentKeys       []string
 	SSHConfigPath      string
 	SecretsFile        string
 	FeatureSecretsFile string
@@ -283,6 +284,11 @@ func (cmd *UpCmd) Run(
 	client client2.BaseWorkspaceClient,
 	args []string,
 ) (retErr error) {
+	cleanupAgent, err := workspace.PrepareSSHAgent(ctx, client.WorkspaceConfig(), cmd.SSHAgentKeys)
+	if err != nil {
+		return err
+	}
+	defer cleanupAgent()
 	if cmd.workerTask == nil && cmd.taskID != "" {
 		t, err := cmd.openTask()
 		if err != nil {
