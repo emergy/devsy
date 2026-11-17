@@ -198,3 +198,11 @@ starts continuous file synchronization.
 
 The remote source root is locked too: a second client using the same SSH account from another computer or local
 workspace cannot synchronize the same root concurrently.
+
+Repeated archive uploads into an existing workspace accept identical symbolic and
+hard links. Changed files and links replace the destination atomically, without
+following the old destination symlink. If one file's transfer is interrupted, its
+previous destination is preserved. Directories are never recursively removed to
+make room for an archive file or link; such conflicts remain errors. Archive link
+targets must still stay inside the extraction root, and existing parent symlinks
+cannot redirect extraction outside it.
