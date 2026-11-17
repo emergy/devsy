@@ -77,6 +77,7 @@ func TestIDEParams_Launch_OpenBrowser(t *testing.T) {
 // retrieve the workspace-side URL).
 func TestOpenDesktopIDE_HeadlessShortCircuits(t *testing.T) {
 	desktopIDEs := []string{
+		string(config.IDENvim),
 		string(config.IDEVSCode),
 		string(config.IDEIntellij),
 		string(config.IDEZed),

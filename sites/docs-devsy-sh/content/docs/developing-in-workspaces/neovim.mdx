@@ -1,0 +1,114 @@
+---
+title: Quickstart Neovim Remote UI
+---
+
+## Start Neovim from your terminal
+
+Install [Devsy](../getting-started/install.mdx), configure a provider, and install
+[Neovim](https://github.com/neovim/neovim/blob/master/INSTALL.md) 0.10 or newer on
+your computer. Using the same Neovim release locally and in the container is recommended.
+
+From your project directory, run:
+
+```bash
+devsy workspace up . --provider kubernetes --ide nvim
+```
+
+The integration also works with other Devsy providers. To reopen an existing workspace:
+
+```bash
+devsy workspace up my-workspace --ide nvim
+```
+
+Devsy starts `nvim --embed` as the workspace's remote user, in the workspace
+directory. A local `nvim --remote-ui` renders the editor in your current terminal.
+Neovim RPC travels over Devsy's existing SSH transport. No container RPC port,
+Kubernetes Service, Ingress, system SSH client, or separate `sshd` is required.
+The local UI connects through a temporary listener bound only to `127.0.0.1`.
+
+An interactive terminal is required. The integration is available through the CLI;
+it is hidden in the Desktop IDE picker because Desktop does not host a terminal UI.
+No graphical terminal emulator is launched automatically.
+
+The UI requires plain terminal output. Use `--result-format=plain` if you set an
+output format explicitly. JSON output and Desktop (`DEVSY_UI`) can prepare Neovim
+with `--ide-launch=headless` or `--ide-launch=skip`, without starting a local UI.
+
+## Container installation
+
+Devsy reuses Neovim 0.10 or newer if it is already available to the remote user.
+Otherwise:
+
+- On Linux with glibc, Devsy downloads Neovim v0.11.5 for amd64 or arm64 into
+  `/opt/devsy/nvim/<version>`. The image must support the release's glibc requirements
+  and have trusted CA certificates for HTTPS downloads (typically the `ca-certificates` package).
+- On Alpine, Devsy installs the distribution's `neovim` package using
+  `apk add --no-cache neovim`. This needs package repository access and installation privileges.
+- For other architectures or distributions without compatible release binaries,
+  install Neovim in your container image.
+
+An existing Neovim older than 0.10 is reported as an error; it is not silently
+replaced. Devsy does not install or upgrade your local Neovim.
+The private download is used by the integration without modifying the user's `PATH`.
+
+List the integration options:
+
+```bash
+devsy ide get nvim
+```
+
+| Option | Default | Purpose |
+| --- | --- | --- |
+| `VERSION` | `v0.11.5` | Release downloaded if container Neovim is missing; use a tag for 0.11 or newer. Does not select an Alpine package version or replace an existing Neovim. |
+| `BINARY` | `nvim` | Container executable name or absolute path. A custom executable must already exist. |
+| `LOCAL_BINARY` | `nvim` | Local executable name or absolute path used for the terminal UI. |
+
+For example:
+
+```bash
+devsy workspace up . --ide nvim --ide-option BINARY=/usr/bin/nvim
+devsy workspace up . --ide nvim --ide-option LOCAL_BINARY=/opt/neovim/bin/nvim
+devsy ide use nvim
+```
+
+To prepare the container without opening the UI:
+
+```bash
+devsy workspace up . --ide nvim --ide-launch=headless
+```
+
+This installs or checks the container executable without starting a Neovim session.
+
+## Configuration, plugins, and tools
+
+The container's Neovim loads the remote user's configuration, including
+`~/.config/nvim/init.lua`, plugins, and colorschemes. The local process only hosts
+the UI; it does not load your local editing configuration into the remote editor.
+
+Deliver your configuration through [dotfiles](./dotfiles-in-a-workspace.mdx)
+or your container image. Install plugin dependencies, LSP servers, formatters,
+linters, Git, and other development tools in the container. Filesystem paths and
+external commands used by plugins refer to the container.
+
+Make sure the remote user's home directory is writable. If configuration, plugin
+data, undo history, or caches should survive container recreation, persist the
+corresponding directories with volumes. For Kubernetes and other remote providers,
+prefer dotfiles or an image for configuration delivery; mount behavior depends on the provider.
+
+Clipboard access and opening URLs on your computer may require a clipboard
+provider or plugin that supports your terminal and remote UI arrangement; running
+a local clipboard utility from a server-side plugin does not automatically work.
+
+## Session lifetime
+
+The `devsy up` command stays attached while the UI is open. Use `:qa` to exit.
+Closing or detaching the local UI, interrupting Devsy, or losing the SSH transport
+ends this editor session. Reopening the workspace starts a new Neovim process;
+this integration does not reconnect to a persistent editor session. Save your
+buffers before disconnecting. Exiting Neovim does not itself stop the workspace.
+If you also enable `--ssh-tunnel`, Devsy stays running after the editor exits to
+keep that SSH tunnel available; interrupt the CLI when you no longer need it.
+
+For the underlying Neovim mechanisms, see
+[Remote UI](https://neovim.io/doc/user/remote/) and
+[`--embed`](https://neovim.io/doc/user/starting/#--embed).

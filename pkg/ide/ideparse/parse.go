@@ -16,6 +16,7 @@ import (
 	"github.com/devsy-org/devsy/pkg/ide/jetbrains"
 	"github.com/devsy-org/devsy/pkg/ide/jupyter"
 	"github.com/devsy-org/devsy/pkg/ide/marimo"
+	"github.com/devsy-org/devsy/pkg/ide/nvim"
 	"github.com/devsy-org/devsy/pkg/ide/openvscode"
 	"github.com/devsy-org/devsy/pkg/ide/rstudio"
 	"github.com/devsy-org/devsy/pkg/ide/vscode"
@@ -231,6 +232,12 @@ var AllowedIDEs = []AllowedIDE{
 		Icon:        config.WebsiteAssetsURL + "/bob.svg",
 		IconDark:    config.WebsiteAssetsURL + "/bob_dark.svg",
 		Group:       config.IDEGroupPrimary,
+	},
+	{
+		Name:        config.IDENvim,
+		DisplayName: "Neovim (terminal)",
+		Options:     nvim.Options,
+		Group:       config.IDEGroupOther,
 	},
 }
 

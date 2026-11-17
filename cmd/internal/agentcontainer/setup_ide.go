@@ -18,6 +18,7 @@ import (
 	"github.com/devsy-org/devsy/pkg/ide/jetbrains"
 	"github.com/devsy-org/devsy/pkg/ide/jupyter"
 	"github.com/devsy-org/devsy/pkg/ide/marimo"
+	"github.com/devsy-org/devsy/pkg/ide/nvim"
 	"github.com/devsy-org/devsy/pkg/ide/rstudio"
 	"github.com/devsy-org/devsy/pkg/ide/vscode"
 	"github.com/devsy-org/devsy/pkg/log"
@@ -66,6 +67,8 @@ func (cmd *SetupContainerCmd) installIDE(
 	switch ide.Name {
 	case string(config2.IDENone):
 		return nil
+	case string(config2.IDENvim):
+		return nvim.NewServer(config.GetRemoteUser(setupInfo), ide.Options).Install()
 	case string(config2.IDEOpenVSCode), string(config2.IDECodeServer), string(config2.IDEVSCodeWeb):
 		return cmd.setupBrowserIDE(ide.Name, setupInfo, ide.Options)
 	}

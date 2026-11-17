@@ -3,6 +3,7 @@
   "pages": [
     "create-a-workspace",
     "connect-to-a-workspace",
+    "neovim",
     "devcontainer-json",
     "devcontainer-overlay",
     "prebuild-a-workspace",
