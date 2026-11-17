@@ -307,14 +307,19 @@ func (d *KubernetesDelivery) stageBinary(ctx context.Context, attempt *execStrea
 	go monitor.run()
 
 	quotedTemp := shellescape.Quote(attempt.tempPath)
+	// Keep the receiving shell alive after cat: a final external command in
+	// the dockerless BusyBox shell can see an early EOF on Kubernetes exec stdin.
 	stageScript := fmt.Sprintf(
-		`set -e; d=$(dirname %s); mkdir -p "$d"; rm -f %s; cat > %s`,
-		quotedTemp, quotedTemp, quotedTemp,
+		`set -e; d=$(dirname %s); mkdir -p "$d"; rm -f %s; cat > %s; printf 'devsy-agent-transfer-complete\n' >&2`,
+		quotedTemp,
+		quotedTemp,
+		quotedTemp,
 	)
+	var stderr bytes.Buffer
 	stageErr := d.Exec(
 		attempt.attemptCtx,
 		[]string{"sh", "-c", stageScript},
-		driver.Streams{Stdin: attempt.progress},
+		driver.Streams{Stdin: attempt.progress, Stderr: &stderr},
 	)
 	close(monitorStop)
 	<-monitorDone
@@ -326,6 +331,9 @@ func (d *KubernetesDelivery) stageBinary(ctx context.Context, attempt *execStrea
 	}
 	if stageErr != nil {
 		d.cleanupStagedBinary(ctx, attempt.tempPath)
+		if diagnostic := strings.TrimSpace(stderr.String()); diagnostic != "" {
+			return fmt.Errorf("%w (receiver stderr: %s)", stageErr, diagnostic)
+		}
 		return stageErr
 	}
 	return nil
@@ -425,7 +433,7 @@ func (d *KubernetesDelivery) cleanupStagedBinary(parent context.Context, tempPat
 	if err := d.Exec(
 		cleanupCtx,
 		[]string{"sh", "-c", "rm -f " + shellescape.Quote(tempPath)},
-		driver.Streams{},
+		driver.Streams{Stderr: io.Discard},
 	); err != nil {
 		log.Debugf("failed to clean up staged agent %s: %v", tempPath, err)
 	}
