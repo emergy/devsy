@@ -1373,6 +1373,7 @@ func (r *runner) addWorkspaceEnvVars(env map[string]string) {
 	}
 	if r.workspaceConfig.Workspace.ID != "" {
 		env[pkgconfig.EnvWorkspaceID] = r.workspaceConfig.Workspace.ID
+		env[pkgconfig.EnvWorkspaceContext] = r.workspaceConfig.Workspace.Context
 	}
 	if r.workspaceConfig.Workspace.UID != "" {
 		env[pkgconfig.EnvWorkspaceUID] = r.workspaceConfig.Workspace.UID

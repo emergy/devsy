@@ -14,7 +14,7 @@ import (
 
 const (
 	ownTestWorkspace = "myws"
-	ownTestHost      = ownTestWorkspace + ".devsy"
+	ownTestHost      = ownTestWorkspace + ".default.devsy"
 	ownTestContext   = "default"
 	ownTestUID       = "uid-1"
 	ownTestUser      = "dev"
@@ -51,7 +51,7 @@ func newOwnerFixture(t *testing.T) *ownerFixture {
 }
 
 func (f *ownerFixture) owner(home string) Owner {
-	return Owner{Home: home, Context: ownTestContext, UID: ownTestUID}
+	return Owner{Home: home, Context: ownTestContext, Workspace: ownTestWorkspace, UID: ownTestUID}
 }
 
 func (f *ownerFixture) configure(owner Owner, preferred string) error {
@@ -129,10 +129,10 @@ func TestOwnerLineIsStableAndDistinct(t *testing.T) {
 
 	assert.Equal(t, base.Hash(), Owner{Home: ownTestHomeA + "/", Context: "c", UID: "u"}.Hash())
 	assert.True(t, strings.HasPrefix(base.Line(), "# Devsy Owner "))
-	assert.Len(t, strings.TrimPrefix(base.Line(), OwnerLinePrefix), ownerHashLength)
+	assert.Len(t, strings.TrimPrefix(base.Line(), OwnerLinePrefix+ownerVersion), ownerHashLength)
 	assert.NotEqual(t, base.Hash(), Owner{Home: "/h/b", Context: "c", UID: "u"}.Hash())
 	assert.NotEqual(t, base.Hash(), Owner{Home: ownTestHomeA, Context: "d", UID: "u"}.Hash())
-	assert.NotEqual(t, base.Hash(), Owner{Home: ownTestHomeA, Context: "c", UID: "v"}.Hash())
+	assert.Equal(t, base.Hash(), Owner{Home: ownTestHomeA, Context: "c", UID: "v"}.Hash())
 	assert.NotEqual(t,
 		Owner{Home: ownTestHomeA, Context: "bc", UID: "u"}.Hash(),
 		Owner{Home: ownTestHomeA, Context: "b", UID: "cu"}.Hash(),
@@ -143,7 +143,7 @@ func TestNewOwnerUsesDefaultConfigDir(t *testing.T) {
 	override := t.TempDir()
 	t.Setenv(config.EnvHome, override)
 
-	owner, err := NewOwner(ownTestContext, ownTestUID)
+	owner, err := NewOwner(ownTestContext, ownTestWorkspace, ownTestUID)
 	require.NoError(t, err)
 
 	want, err := config.DefaultPathManager().ConfigDir()
@@ -177,7 +177,7 @@ func TestConfigureWithoutOwnerDerivesDefaultHome(t *testing.T) {
 		User:          ownTestUser,
 	}))
 
-	want := Owner{Home: f.homeA, Context: ownTestContext}
+	want := Owner{Home: f.homeA, Context: ownTestContext, Workspace: ownTestWorkspace}
 	assert.Contains(t, f.read(), want.Line())
 }
 
@@ -195,9 +195,9 @@ func TestConfigureSameOwnerReplacesBlock(t *testing.T) {
 func TestConfigureNeverReplacesDifferentOwnerBlock(t *testing.T) {
 	cases := map[string]func(*ownerFixture) Owner{
 		"different home": func(f *ownerFixture) Owner { return f.owner(f.homeB) },
-		"different uid": func(f *ownerFixture) Owner {
+		"different workspace": func(f *ownerFixture) Owner {
 			o := f.owner(f.homeA)
-			o.UID = "uid-2"
+			o.Workspace = "different"
 
 			return o
 		},
@@ -245,9 +245,12 @@ func TestConfigureClaimsLegacyBlockWithMatchingProxyEvidence(t *testing.T) {
 
 func TestConfigureClaimsLegacyBlockWithImpliedHome(t *testing.T) {
 	f := newOwnerFixture(t)
+	home, err := config.DefaultPathManager().ConfigDir()
+	require.NoError(t, err)
+	f.homeA = home
 	f.write(f.legacyBlock(addHostParams{}))
 
-	err := ConfigureSSHConfig(SSHConfigParams{
+	err = ConfigureSSHConfig(SSHConfigParams{
 		SSHConfigPath: f.cfgPath,
 		Context:       ownTestContext,
 		Workspace:     ownTestWorkspace,
@@ -328,7 +331,7 @@ func TestRemoveFromConfigForOwnerKeepsBlocksOfOtherWorkspaces(t *testing.T) {
 	require.NoError(t, RemoveFromConfigForOwner(ownerA, ownTestWorkspace, f.cfgPath, ""))
 
 	assert.Zero(t, f.blockCount())
-	assert.Contains(t, f.read(), MarkerStartPrefix+"other.devsy")
+	assert.Contains(t, f.read(), MarkerStartPrefix+"other.default.devsy")
 }
 
 func TestRemoveFromConfigForOwnerClaimsLegacyBlockWithEvidence(t *testing.T) {
@@ -426,7 +429,7 @@ func TestLegacyRemoveFromConfigIgnoresOwnership(t *testing.T) {
 	f := newOwnerFixture(t)
 	require.NoError(t, f.configure(f.owner(f.homeB), ""))
 
-	require.NoError(t, RemoveFromConfig(ownTestWorkspace, f.cfgPath, ""))
+	require.NoError(t, RemoveFromConfig(ownTestWorkspace+".default", f.cfgPath, ""))
 	assert.Zero(t, f.blockCount())
 }
 

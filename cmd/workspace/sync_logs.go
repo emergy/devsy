@@ -134,6 +134,7 @@ func (cmd *LogsCmd) syncLogTarget(
 	if user == "" {
 		user, err = devssh.GetUser(
 			client.Workspace(),
+			client.Context(),
 			client.WorkspaceConfig().SSHConfigPath,
 			client.WorkspaceConfig().SSHConfigIncludePath,
 		)

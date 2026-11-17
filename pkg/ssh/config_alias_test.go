@@ -86,7 +86,7 @@ func (s *SSHAliasTestSuite) TestConfigureWritesPreferredHost() {
 		PreferredHost: aliasPreferredHost,
 	}))
 
-	s.Contains(s.read(s.cfgPath), "Host "+aliasPreferredHost+" "+aliasCanonicalHost+"\n")
+	s.Contains(s.read(s.cfgPath), "Host "+aliasPreferredHost+" myws.ctx.devsy\n")
 }
 
 func (s *SSHAliasTestSuite) TestExactMarkerMatch() {
@@ -108,7 +108,7 @@ func (s *SSHAliasTestSuite) TestExactMarkerMatchGetUser() {
 			MarkerEndPrefix+"foo.devsy-other\n",
 	)
 
-	user, err := GetUser("foo", s.cfgPath, "")
+	user, err := GetUser("foo", "", s.cfgPath, "")
 	s.Require().NoError(err)
 	s.Equal("root", user)
 }
@@ -192,7 +192,7 @@ func (s *SSHAliasTestSuite) TestReplaceHostAliasesRollbackPreservesLockAgainstCo
 
 	final := s.read(s.cfgPath)
 	s.Contains(final, strings.TrimSuffix(original, "\n"))
-	s.Contains(final, MarkerStartPrefix+"other.devsy")
+	s.Contains(final, MarkerStartPrefix+"other.default.devsy")
 	s.NotContains(final, "Host "+aliasPreferredHost)
 }
 

@@ -68,8 +68,8 @@ const result = {
   displayName: "Payments API",
   sshHostAlias: "pay",
   effectiveDisplayName: "Payments API",
-  preferredSSHHost: "pay.devsy",
-  canonicalSSHHost: "api.devsy",
+  preferredSSHHost: "pay.default.devsy",
+  canonicalSSHHost: "api.default.devsy",
   sshEntryUpdated: true,
 }
 
@@ -120,7 +120,7 @@ describe("workspace detail presentation editing", () => {
   it("shows the ID as the heading for old payloads and the canonical host for SSH", () => {
     render(WorkspaceDetailPage, { params: { id: "api" } })
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("api")
-    expect(document.body.textContent).toContain("ssh api.devsy")
+    expect(document.body.textContent).toContain("ssh api.default.devsy")
   })
 
   it("uses the label as heading, the preferred host for SSH, and keeps the ID visible", () => {
@@ -141,11 +141,11 @@ describe("workspace detail presentation editing", () => {
     expect(
       document.querySelector('[data-slot="workspace-id-caption"]')?.textContent,
     ).toBe("api")
-    expect(document.body.textContent).toContain("ssh pay.devsy")
+    expect(document.body.textContent).toContain("ssh pay.default.devsy")
     expect(
       document.querySelector('[data-slot="workspace-canonical-host"]')
         ?.textContent,
-    ).toBe("api.devsy")
+    ).toBe("api.default.devsy")
   })
 
   it("does not persist anything while typing and cancels without saving", async () => {
@@ -160,7 +160,7 @@ describe("workspace detail presentation editing", () => {
     expect(workspaceEdit).not.toHaveBeenCalled()
     expect(get(workspaces)[0].displayName).toBeUndefined()
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("api")
-    expect(document.body.textContent).toContain(".devsy")
+    expect(document.body.textContent).toContain(".default.devsy")
     await fireEvent.click(screen.getByRole("button", { name: "Cancel" }))
     expect(document.getElementById("workspace-display-label")).toBeNull()
     expect(workspaceEdit).not.toHaveBeenCalled()
@@ -229,7 +229,7 @@ describe("workspace detail presentation editing", () => {
       new WorkspaceEditError({
         field: "sshHostAlias",
         code: "conflict",
-        message: "SSH host pay.devsy is used by workspace other.",
+        message: "SSH host pay.default.devsy is used by workspace other.",
         conflict: "other",
       }),
     )

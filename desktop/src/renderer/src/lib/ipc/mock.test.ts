@@ -33,7 +33,7 @@ describe("browser IPC mock workspace edit", () => {
       sshHostAlias: "primary",
     })
     expect(saved.ok).toBe(true)
-    expect(saved.result?.preferredSSHHost).toBe("primary.devsy")
+    expect(saved.result?.preferredSSHHost).toBe("primary.default.devsy")
     expect(saved.result?.effectiveDisplayName).toBe("Primary")
 
     const labelClash = await invoke<{ ok: boolean; field?: string }>(

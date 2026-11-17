@@ -111,6 +111,7 @@ func (cmd *SSHCmd) Run(
 		var err error
 		cmd.User, err = devssh.GetUser(
 			client.WorkspaceConfig().ID,
+			client.Context(),
 			client.WorkspaceConfig().SSHConfigPath,
 			client.WorkspaceConfig().SSHConfigIncludePath,
 		)

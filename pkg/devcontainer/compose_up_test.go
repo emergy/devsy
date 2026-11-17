@@ -41,8 +41,9 @@ func generateComposeTestEnvironment(
 func testWorkspaceInfo() *provider.AgentWorkspaceInfo {
 	return &provider.AgentWorkspaceInfo{
 		Workspace: &provider.Workspace{
-			ID:  composeUpTestWorkspaceID,
-			UID: composeUpTestWorkspaceUID,
+			ID:      composeUpTestWorkspaceID,
+			Context: "k3s",
+			UID:     composeUpTestWorkspaceUID,
 		},
 	}
 }
@@ -63,6 +64,7 @@ func TestGenerateDockerComposeUpProjectInjectsWorkspaceIdentity(t *testing.T) {
 	env := generateComposeTestEnvironment(t, testWorkspaceInfo(), nil)
 	requireEnvValue(t, env, pkgconfig.EnvWorkspaceID, composeUpTestWorkspaceID)
 	requireEnvValue(t, env, pkgconfig.EnvWorkspaceUID, composeUpTestWorkspaceUID)
+	requireEnvValue(t, env, pkgconfig.EnvWorkspaceContext, "k3s")
 }
 
 func TestGenerateDockerComposeUpProjectPreservesUserContainerEnv(t *testing.T) {
@@ -73,11 +75,13 @@ func TestGenerateDockerComposeUpProjectPreservesUserContainerEnv(t *testing.T) {
 
 func TestGenerateDockerComposeUpProjectWorkspaceIdentityWinsOverUserEnv(t *testing.T) {
 	env := generateComposeTestEnvironment(t, testWorkspaceInfo(), map[string]string{
-		pkgconfig.EnvWorkspaceID:  "user-id",
-		pkgconfig.EnvWorkspaceUID: "user-uid",
+		pkgconfig.EnvWorkspaceID:      "user-id",
+		pkgconfig.EnvWorkspaceUID:     "user-uid",
+		pkgconfig.EnvWorkspaceContext: "user-context",
 	})
 	requireEnvValue(t, env, pkgconfig.EnvWorkspaceID, composeUpTestWorkspaceID)
 	requireEnvValue(t, env, pkgconfig.EnvWorkspaceUID, composeUpTestWorkspaceUID)
+	requireEnvValue(t, env, pkgconfig.EnvWorkspaceContext, "k3s")
 }
 
 func TestGenerateDockerComposeUpProjectDoesNotMutateMergedContainerEnv(t *testing.T) {

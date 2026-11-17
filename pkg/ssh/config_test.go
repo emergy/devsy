@@ -754,7 +754,7 @@ Match exec "true"
 	)
 	assert.NoError(t, err)
 	result := string(resultBytes)
-	newHost := newWorkspace + config.SSHHostSuffix
+	newHost := config.SSHHost(newWorkspace, testSSHContext)
 	newBlockStart := strings.Index(result, MarkerStartPrefix+newHost)
 	existingBlockStart := strings.Index(result, MarkerStartPrefix+"existing.devsy")
 	wildcardStart := strings.Index(result, "host *")
@@ -802,7 +802,11 @@ func TestConfigureSSHConfigResolvesPreferredHostUnderLock(t *testing.T) {
 	// #nosec G304 -- configPath is created within the test temporary directory.
 	data, err := os.ReadFile(configPath)
 	assert.NoError(t, err)
-	assert.Contains(t, string(data), "Host fresh.devsy new-workspace"+config.SSHHostSuffix)
+	assert.Contains(
+		t,
+		string(data),
+		"Host fresh.devsy "+config.SSHHost("new-workspace", testSSHContext),
+	)
 	assert.NotContains(t, string(data), "stale.devsy")
 }
 
@@ -833,7 +837,11 @@ func TestConfigureSSHConfigEmptyPathSharesResolvedLock(t *testing.T) {
 	// #nosec G304 -- resolved is created within the test temporary directory.
 	data, err := os.ReadFile(resolved)
 	assert.NoError(t, err)
-	assert.Contains(t, string(data), "Host fresh.devsy new-workspace"+config.SSHHostSuffix)
+	assert.Contains(
+		t,
+		string(data),
+		"Host fresh.devsy "+config.SSHHost("new-workspace", testSSHContext),
+	)
 }
 
 func TestWritersWaitOnResolvedPathLock(t *testing.T) {

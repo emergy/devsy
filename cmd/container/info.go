@@ -63,7 +63,7 @@ func readContainerInfo(ctx context.Context) (*containerInfo, error) {
 		return nil, err
 	}
 	info := &containerInfo{
-		SSHHost:    workspaceID + config.SSHHostSuffix,
+		SSHHost:    config.SSHHost(workspaceID, os.Getenv(config.EnvWorkspaceContext)),
 		RemoteUser: devconfig.GetRemoteUser(result),
 	}
 	info.SSHCommand = "ssh " + shellescape.Quote(info.RemoteUser+"@"+info.SSHHost)

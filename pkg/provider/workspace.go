@@ -612,12 +612,12 @@ func (w *Workspace) EffectiveDisplayName() string {
 }
 
 func (w *Workspace) CanonicalSSHHost() string {
-	return w.ID + config.SSHHostSuffix
+	return config.SSHHost(w.ID, w.Context)
 }
 
 func (w *Workspace) PreferredSSHHost() string {
 	if w.Platform == nil && w.SSHHostAlias != "" {
-		return w.SSHHostAlias + config.SSHHostSuffix
+		return config.SSHHost(w.SSHHostAlias, w.Context)
 	}
 
 	return w.CanonicalSSHHost()

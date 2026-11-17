@@ -100,7 +100,7 @@ func (s *PresentationTestSuite) TestNormalizeSSHHostAlias() {
 		{name: "leading hyphen", input: "-a", wantErr: true},
 		{name: "trailing hyphen", input: "a-", wantErr: true},
 		{name: "single hyphen", input: "-", wantErr: true},
-		{name: "suffix", input: "box.devsy", wantErr: true},
+		{name: "suffix", input: "box.default.devsy", wantErr: true},
 		{name: "dot", input: "a.b", wantErr: true},
 		{name: "space", input: "a b", wantErr: true},
 		{name: "wildcard star", input: "a*", wantErr: true},
@@ -138,8 +138,8 @@ func (s *PresentationTestSuite) TestEditSetsLabelAndAlias() {
 	s.Equal("My API", result.DisplayName)
 	s.Equal(presentationAliasBackend, result.SSHHostAlias)
 	s.Equal("My API", result.EffectiveDisplayName)
-	s.Equal("backend.devsy", result.PreferredSSHHost)
-	s.Equal("api.devsy", result.CanonicalSSHHost)
+	s.Equal("backend.default.devsy", result.PreferredSSHHost)
+	s.Equal("api.default.devsy", result.CanonicalSSHHost)
 	s.False(result.SSHEntryUpdated)
 
 	stored := s.load(presentationWorkspaceAPI)
@@ -167,7 +167,7 @@ func (s *PresentationTestSuite) TestOmittedVersusExplicitEmpty() {
 	s.Require().NoError(err)
 	s.Equal("Renamed", result.DisplayName)
 	s.Empty(result.SSHHostAlias)
-	s.Equal("api.devsy", result.PreferredSSHHost)
+	s.Equal("api.default.devsy", result.PreferredSSHHost)
 
 	req = s.request(presentationWorkspaceAPI)
 	req.DisplayName = new("")
@@ -205,7 +205,7 @@ func (s *PresentationTestSuite) TestAliasEqualToOwnIDNormalizesToNoOverride() {
 	s.Require().NoError(err)
 
 	s.Empty(result.SSHHostAlias)
-	s.Equal("api.devsy", result.PreferredSSHHost)
+	s.Equal("api.default.devsy", result.PreferredSSHHost)
 	s.Empty(s.load(presentationWorkspaceAPI).SSHHostAlias)
 }
 
@@ -213,7 +213,7 @@ func (s *PresentationTestSuite) TestInvalidInputRejected() {
 	s.saveWorkspace(presentationWorkspaceAPI, nil)
 
 	req := s.request(presentationWorkspaceAPI)
-	req.SSHHostAlias = new("bad.devsy")
+	req.SSHHostAlias = new("bad.default.devsy")
 	_, err := EditPresentation(req)
 	s.requireErr(err, PresentationFieldSSHHostAlias, PresentationCodeInvalid)
 
@@ -365,7 +365,7 @@ func (s *PresentationTestSuite) TestAliasConflictsWithSSHConfigHost() {
 	s.saveWorkspace(presentationWorkspaceAPI, nil)
 	s.Require().NoError(os.WriteFile(
 		s.sshConfigPath(),
-		[]byte("Host taken.devsy\n  HostName example.com\n"),
+		[]byte("Host taken.default.devsy\n  HostName example.com\n"),
 		0o600,
 	))
 
@@ -377,7 +377,7 @@ func (s *PresentationTestSuite) TestAliasConflictsWithSSHConfigHost() {
 		PresentationFieldSSHHostAlias,
 		PresentationCodeConflict,
 	)
-	s.Contains(conflict.Conflict, "taken.devsy")
+	s.Contains(conflict.Conflict, "taken.default.devsy")
 	s.Empty(s.load(presentationWorkspaceAPI).SSHHostAlias)
 }
 
@@ -571,7 +571,7 @@ func (s *PresentationTestSuite) TestValidatePresentation() {
 	err = s.validate("", "web")
 	s.requireErr(err, PresentationFieldSSHHostAlias, PresentationCodeConflict)
 
-	err = s.validate("", "bad.devsy")
+	err = s.validate("", "bad.default.devsy")
 	s.requireErr(err, PresentationFieldSSHHostAlias, PresentationCodeInvalid)
 
 	err = s.validate("bad\x00", "")
@@ -683,7 +683,7 @@ func (s *PresentationTestSuite) TestAliasEditRewritesManagedHostLine() {
 
 	content, err := os.ReadFile(s.sshConfigPath())
 	s.Require().NoError(err)
-	s.Contains(string(content), "Host backend.devsy api.devsy")
+	s.Contains(string(content), "Host backend.default.devsy api.default.devsy")
 
 	req = s.request(presentationWorkspaceAPI)
 	req.SSHHostAlias = new("")
@@ -693,8 +693,8 @@ func (s *PresentationTestSuite) TestAliasEditRewritesManagedHostLine() {
 
 	content, err = os.ReadFile(s.sshConfigPath())
 	s.Require().NoError(err)
-	s.NotContains(string(content), "backend.devsy")
-	s.Contains(string(content), "Host api.devsy")
+	s.NotContains(string(content), "backend.default.devsy")
+	s.Contains(string(content), "Host api.default.devsy")
 }
 
 func (s *PresentationTestSuite) TestAliasEditNoopRewriteReportsNotUpdated() {
@@ -705,7 +705,7 @@ func (s *PresentationTestSuite) TestAliasEditNoopRewriteReportsNotUpdated() {
 		Workspace:     presentationWorkspaceAPI,
 		User:          presentationUser,
 		Owner:         s.sshOwner(presentationWorkspaceAPI),
-		PreferredHost: presentationAliasBackend + ".devsy",
+		PreferredHost: presentationAliasBackend + ".default.devsy",
 	}))
 	before, err := os.ReadFile(s.sshConfigPath())
 	s.Require().NoError(err)
@@ -770,7 +770,7 @@ func (s *PresentationTestSuite) TestCommitRechecksSSHConflictUnderLock() {
 		Workspace:     "web",
 		User:          presentationUser,
 		Owner:         s.sshOwner("web"),
-		PreferredHost: presentationAliasBackend + ".devsy",
+		PreferredHost: presentationAliasBackend + ".default.devsy",
 	}))
 	existing, err := os.ReadFile(s.sshConfigPath())
 	s.Require().NoError(err)
@@ -793,7 +793,7 @@ func (s *PresentationTestSuite) sshConfigPath() string {
 }
 
 func (s *PresentationTestSuite) sshOwner(id string) ssh.Owner {
-	owner, err := ssh.NewOwner(presentationContext, "uid-"+id)
+	owner, err := ssh.NewOwner(presentationContext, id, "uid-"+id)
 	s.Require().NoError(err)
 
 	return owner
@@ -858,7 +858,7 @@ func (s *PresentationTestSuite) validate(label, alias string) error {
 func (s *PresentationTestSuite) writeTakenSSHHost() {
 	s.Require().NoError(os.WriteFile(
 		s.sshConfigPath(),
-		[]byte("Host taken.devsy\n  HostName example.com\n"),
+		[]byte("Host taken.default.devsy\n  HostName example.com\n"),
 		0o600,
 	))
 }

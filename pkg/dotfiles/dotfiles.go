@@ -147,6 +147,7 @@ func buildDotCmd(p buildDotCmdParams) (*exec.Cmd, error) {
 
 	remoteUser, err := devssh.GetUser(
 		p.client.WorkspaceConfig().ID,
+		p.client.Context(),
 		p.client.WorkspaceConfig().SSHConfigPath,
 		p.client.WorkspaceConfig().SSHConfigIncludePath,
 	)

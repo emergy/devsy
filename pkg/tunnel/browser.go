@@ -162,6 +162,7 @@ func SetupBackhaul(
 
 	remoteUser, err := devssh.GetUser(
 		client.WorkspaceConfig().ID,
+		client.Context(),
 		client.WorkspaceConfig().SSHConfigPath,
 		client.WorkspaceConfig().SSHConfigIncludePath,
 	)

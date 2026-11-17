@@ -43,7 +43,7 @@ func (s *PresentationTestSuite) TestValidateNewWorkspaceIDRejectsExistingAlias()
 func (s *PresentationTestSuite) TestValidateNewWorkspaceIDRejectsLiteralHost() {
 	s.Require().NoError(os.WriteFile(
 		s.sshConfigPath(),
-		[]byte("Host taken.devsy\n  HostName example.com\n"),
+		[]byte("Host taken.default.devsy\n  HostName example.com\n"),
 		0o600,
 	))
 
@@ -54,7 +54,7 @@ func (s *PresentationTestSuite) TestValidateNewWorkspaceIDRejectsLiteralHost() {
 func (s *PresentationTestSuite) TestValidateNewWorkspaceIDIgnoresOwnBlock() {
 	s.Require().NoError(os.WriteFile(
 		s.sshConfigPath(),
-		[]byte(s.ownBlock("api.devsy")),
+		[]byte(s.ownBlock("api.default.devsy")),
 		0o600,
 	))
 
@@ -74,7 +74,7 @@ func (s *PresentationTestSuite) TestValidateRenameTargetRejectsAliasAndLiteralHo
 
 	s.Require().NoError(os.WriteFile(
 		s.sshConfigPath(),
-		[]byte("Host taken.devsy\n  HostName example.com\n"),
+		[]byte("Host taken.default.devsy\n  HostName example.com\n"),
 		0o600,
 	))
 	err = ValidateRenameTarget(
@@ -89,7 +89,7 @@ func (s *PresentationTestSuite) TestValidateRenameTargetIgnoresOwnBlockAndOwnAli
 	})
 	s.Require().NoError(os.WriteFile(
 		s.sshConfigPath(),
-		[]byte(s.ownBlock("api.devsy")),
+		[]byte(s.ownBlock("api.default.devsy")),
 		0o600,
 	))
 
@@ -128,54 +128,33 @@ func (s *PresentationTestSuite) saveOtherContextWorkspace(id, alias string) {
 	}))
 }
 
-func (s *PresentationTestSuite) TestAliasInOtherContextBlocksEdit() {
+func (s *PresentationTestSuite) TestAliasInOtherContextAllowsEdit() {
 	s.saveWorkspace(presentationWorkspaceAPI, nil)
 	s.saveOtherContextWorkspace(presentationWorkspaceWeb, presentationAliasBackend)
-
 	req := s.request(presentationWorkspaceAPI)
 	req.SSHHostAlias = new(presentationAliasBackend)
-	_, err := EditPresentation(req)
-	conflict := s.requirePresentationErr(
-		err,
-		PresentationFieldSSHHostAlias,
-		PresentationCodeConflict,
-	)
-	s.Equal(presentationWorkspaceWeb, conflict.Conflict)
-	s.Contains(conflict.Message, `"web"`)
-	s.Contains(conflict.Message, `"other"`)
-	s.Empty(s.load(presentationWorkspaceAPI).SSHHostAlias)
+	result, err := EditPresentation(req)
+	s.Require().NoError(err)
+	s.Equal("backend.default.devsy", result.PreferredSSHHost)
+	s.Equal(presentationAliasBackend, s.load(presentationWorkspaceAPI).SSHHostAlias)
 }
 
-func (s *PresentationTestSuite) TestCanonicalHostInOtherContextBlocksAlias() {
+func (s *PresentationTestSuite) TestCanonicalHostInOtherContextAllowsAlias() {
 	s.saveWorkspace(presentationWorkspaceAPI, nil)
 	s.saveOtherContextWorkspace(presentationWorkspaceWeb, "")
-
 	req := s.request(presentationWorkspaceAPI)
 	req.SSHHostAlias = new(presentationWorkspaceWeb)
 	_, err := EditPresentation(req)
-	s.requireErr(err, PresentationFieldSSHHostAlias, PresentationCodeConflict)
+	s.Require().NoError(err)
 }
 
-func (s *PresentationTestSuite) TestAliasInOtherContextBlocksValidation() {
+func (s *PresentationTestSuite) TestAliasInOtherContextAllowsValidation() {
 	s.saveOtherContextWorkspace(presentationWorkspaceWeb, presentationAliasBackend)
-
-	s.requireErr(
-		s.validate("", presentationAliasBackend),
-		PresentationFieldSSHHostAlias,
-		PresentationCodeConflict,
-	)
-	s.requireErr(
-		ValidateNewWorkspaceID(s.devsyConfig, presentationAliasBackend, s.location()),
-		PresentationFieldSSHHostAlias,
-		PresentationCodeConflict,
-	)
-	s.requireErr(
-		ValidateRenameTarget(
-			s.devsyConfig, presentationWorkspaceAPI, presentationAliasBackend, s.location(),
-		),
-		PresentationFieldSSHHostAlias,
-		PresentationCodeConflict,
-	)
+	s.Require().NoError(s.validate("", presentationAliasBackend))
+	s.Require().
+		NoError(ValidateNewWorkspaceID(s.devsyConfig, presentationAliasBackend, s.location()))
+	s.Require().
+		NoError(ValidateRenameTarget(s.devsyConfig, presentationWorkspaceAPI, presentationAliasBackend, s.location()))
 }
 
 func (s *PresentationTestSuite) TestSameIDInOwnContextIsNotOther() {
@@ -393,19 +372,12 @@ func (s *PresentationTestSuite) TestEditPresentationWaitsForLockHeldByRename() {
 	s.Equal("Waiter", s.load(presentationWorkspaceAPI).DisplayName)
 }
 
-func (s *PresentationTestSuite) TestValidatePreferredSSHHostRejectsOtherContextAlias() {
+func (s *PresentationTestSuite) TestValidatePreferredSSHHostAllowsOtherContextAlias() {
 	s.saveWorkspace(presentationWorkspaceAPI, nil)
 	s.saveOtherContextWorkspace(presentationWorkspaceWeb, presentationAliasBackend)
-
-	err := ValidatePreferredSSHHost(
-		presentationContext, presentationWorkspaceAPI, presentationAliasBackend+".devsy",
-	)
-	conflict := s.requirePresentationErr(
-		err,
-		PresentationFieldSSHHostAlias,
-		PresentationCodeConflict,
-	)
-	s.Equal(presentationWorkspaceWeb, conflict.Conflict)
+	s.Require().NoError(ValidatePreferredSSHHost(
+		presentationContext, presentationWorkspaceAPI, presentationAliasBackend+".default.devsy",
+	))
 }
 
 func (s *PresentationTestSuite) TestValidatePreferredSSHHostAllowsOwnAndCanonicalHosts() {
@@ -415,10 +387,10 @@ func (s *PresentationTestSuite) TestValidatePreferredSSHHostAllowsOwnAndCanonica
 	s.saveOtherContextWorkspace("docs", "")
 
 	s.Require().NoError(ValidatePreferredSSHHost(
-		presentationContext, presentationWorkspaceAPI, presentationAliasBackend+".devsy",
+		presentationContext, presentationWorkspaceAPI, presentationAliasBackend+".default.devsy",
 	))
 	s.Require().NoError(ValidatePreferredSSHHost(
-		presentationContext, presentationWorkspaceAPI, presentationWorkspaceAPI+".devsy",
+		presentationContext, presentationWorkspaceAPI, presentationWorkspaceAPI+".default.devsy",
 	))
 	s.Require().NoError(ValidatePreferredSSHHost(presentationContext, presentationWorkspaceAPI, ""))
 }

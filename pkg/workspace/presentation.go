@@ -190,7 +190,11 @@ func validatePresentationConflicts(
 	if candidate.SSHHostAlias == "" {
 		return nil
 	}
-	if err := checkAliasWorkspaceConflict(others, candidate.SSHHostAlias); err != nil {
+	if err := checkAliasWorkspaceConflict(
+		others,
+		devsyConfig.DefaultContext,
+		candidate.SSHHostAlias,
+	); err != nil {
 		return err
 	}
 
@@ -201,8 +205,8 @@ func validatePresentationConflicts(
 
 	return checkAliasSSHConflict(
 		paths,
-		candidate.ID+config.SSHHostSuffix,
-		candidate.SSHHostAlias,
+		config.SSHHost(candidate.ID, devsyConfig.DefaultContext),
+		config.SSHHost(candidate.SSHHostAlias, devsyConfig.DefaultContext),
 	)
 }
 
@@ -422,7 +426,7 @@ func checkNextConflicts(
 }
 
 func checkNextAliasConflicts(others []*provider.Workspace, next *provider.Workspace) error {
-	if err := checkAliasWorkspaceConflict(others, next.SSHHostAlias); err != nil {
+	if err := checkAliasWorkspaceConflict(others, next.Context, next.SSHHostAlias); err != nil {
 		return err
 	}
 	paths, err := resolveSSHPaths(next.SSHConfigPath, next.SSHConfigIncludePath)
@@ -445,7 +449,7 @@ func commitPresentation(
 	if err != nil {
 		return false, err
 	}
-	owner, err := ssh.NewOwner(next.Context, next.UID)
+	owner, err := ssh.NewOwner(next.Context, next.ID, next.UID)
 	if err != nil {
 		return false, err
 	}
@@ -556,8 +560,8 @@ func checkLabelConflict(others []*provider.Workspace, contextName, label string)
 	return nil
 }
 
-func checkAliasWorkspaceConflict(others []*provider.Workspace, alias string) error {
-	host := alias + config.SSHHostSuffix
+func checkAliasWorkspaceConflict(others []*provider.Workspace, contextName, alias string) error {
+	host := config.SSHHost(alias, contextName)
 	for _, other := range others {
 		if strings.EqualFold(other.CanonicalSSHHost(), host) ||
 			strings.EqualFold(other.PreferredSSHHost(), host) {
@@ -601,7 +605,7 @@ func checkAliasSSHConflict(paths sshPaths, ownCanonicalHost, alias string) error
 	conflicts, err := ssh.FindHostConflicts(
 		paths.config,
 		paths.include,
-		[]string{alias + config.SSHHostSuffix},
+		[]string{alias},
 		ownCanonicalHost,
 	)
 
@@ -609,14 +613,14 @@ func checkAliasSSHConflict(paths sshPaths, ownCanonicalHost, alias string) error
 }
 
 func checkAliasSSHConflictForOwner(paths sshPaths, ws *provider.Workspace, alias string) error {
-	owner, err := ssh.NewOwner(ws.Context, ws.UID)
+	owner, err := ssh.NewOwner(ws.Context, ws.ID, ws.UID)
 	if err != nil {
 		return err
 	}
 	conflicts, err := ssh.FindHostConflictsForOwner(ssh.HostConflictQuery{
 		ConfigPath:    paths.config,
 		IncludePath:   paths.include,
-		Hosts:         []string{alias + config.SSHHostSuffix},
+		Hosts:         []string{config.SSHHost(alias, ws.Context)},
 		CanonicalHost: ws.CanonicalSSHHost(),
 		Owner:         owner,
 	})

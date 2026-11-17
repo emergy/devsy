@@ -211,7 +211,7 @@ var vsCodeFlavorMap = map[string]vscode.Flavor{
 func resolveSSHHost(c client2.BaseWorkspaceClient) string {
 	ws := c.WorkspaceConfig()
 	if ws == nil {
-		return sshHostFor(nil, c.Workspace())
+		return config.SSHHost(c.Workspace(), c.Context())
 	}
 
 	return ws.PreferredSSHHostCommitted()

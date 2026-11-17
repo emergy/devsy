@@ -42,6 +42,7 @@ func containerInfoFixture(t *testing.T, result string) string {
 	require.NoError(t, os.Symlink(file.Name(), filepath.Join(dir, "sh")))
 	t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
 	t.Setenv(config.EnvWorkspaceID, infoWorkspaceID)
+	t.Setenv(config.EnvWorkspaceContext, "k3s")
 	t.Setenv("DEVSY_UI", "")
 	t.Setenv("LC_ALL", "C")
 	t.Setenv("USER", "wrong-os-user")
@@ -67,14 +68,14 @@ func TestContainerInfo(t *testing.T) {
 	var got map[string]any
 	require.NoError(t, json.Unmarshal([]byte(raw), &got))
 	require.Equal(t, map[string]any{
-		"sshCommand": "ssh configured-user@test-workspace.devsy",
-		"sshHost":    "test-workspace.devsy", "remoteUser": "configured-user",
+		"sshCommand": "ssh configured-user@test-workspace.k3s.devsy",
+		"sshHost":    "test-workspace.k3s.devsy", "remoteUser": "configured-user",
 	}, got)
 	text, err := executeContainerInfo(t, "plain")
 	require.NoError(t, err)
 	for _, value := range []string{
 		"Field", "Value", "SSH command", "SSH host", "Remote user",
-		"ssh configured-user@test-workspace.devsy",
+		"ssh configured-user@test-workspace.k3s.devsy",
 	} {
 		require.Contains(t, text, value)
 	}

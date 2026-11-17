@@ -50,27 +50,59 @@ describe("workspaceLabel", () => {
 
 describe("ssh hosts", () => {
   it("defaults to the canonical host", () => {
-    expect(canonicalSshHost(plain)).toBe("backend.devsy")
-    expect(preferredSshHost(plain)).toBe("backend.devsy")
+    expect(canonicalSshHost(plain)).toBe("backend.default.devsy")
+    expect(preferredSshHost(plain)).toBe("backend.default.devsy")
   })
 
   it("uses the alias as the preferred host", () => {
-    expect(canonicalSshHost(labeled)).toBe("api.devsy")
-    expect(preferredSshHost(labeled)).toBe("pay.devsy")
+    expect(canonicalSshHost(labeled)).toBe("api.default.devsy")
+    expect(preferredSshHost(labeled)).toBe("pay.default.devsy")
   })
 
   it("honors backend-provided hosts", () => {
     expect(
       preferredSshHost({
         id: "a",
-        preferredSSHHost: "x.devsy",
-        canonicalSSHHost: "a.devsy",
+        preferredSSHHost: "x.default.devsy",
+        canonicalSSHHost: "a.default.devsy",
       }),
-    ).toBe("x.devsy")
+    ).toBe("x.default.devsy")
   })
 
   it("always uses the canonical host for platform workspaces", () => {
-    expect(preferredSshHost(platform)).toBe("plat.devsy")
+    expect(preferredSshHost(platform)).toBe("plat.default.devsy")
+  })
+})
+
+describe("context-scoped SSH hosts", () => {
+  const local: Workspace = {
+    id: "nginx",
+    context: "local",
+    sshHostAlias: "editor",
+  }
+  const remote: Workspace = {
+    id: "nginx",
+    context: "k3s",
+    sshHostAlias: "editor",
+  }
+
+  it("keeps one project's Docker and Kubernetes hosts distinct", () => {
+    expect(canonicalSshHost(local)).toBe("nginx.local.devsy")
+    expect(canonicalSshHost(remote)).toBe("nginx.k3s.devsy")
+    expect(preferredSshHost(local)).toBe("editor.local.devsy")
+    expect(preferredSshHost(remote)).toBe("editor.k3s.devsy")
+  })
+
+  it("allows matching aliases in other contexts but detects collisions in its own", () => {
+    expect(
+      findAliasConflict("editor", [remote], "other", "local"),
+    ).toBeUndefined()
+    expect(findAliasConflict("editor", [local, remote], "other", "local")).toBe(
+      local,
+    )
+    expect(findAliasConflict("nginx", [local, remote], "other", "k3s")).toBe(
+      remote,
+    )
   })
 })
 
@@ -79,9 +111,9 @@ describe("workspaceMatchesQuery", () => {
     ["", true],
     ["payments", true],
     ["API", true],
-    ["pay.devsy", true],
+    ["pay.default.devsy", true],
     ["pay", true],
-    ["api.devsy", true],
+    ["api.default.devsy", true],
     ["nothing", false],
   ])("matches %j -> %s", (query, expected) => {
     expect(workspaceMatchesQuery(labeled, query)).toBe(expected)

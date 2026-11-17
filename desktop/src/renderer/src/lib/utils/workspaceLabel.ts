@@ -1,11 +1,14 @@
 import type { Workspace } from "$lib/types/index.js"
 import { workspaceLabel } from "$shared/workspace-label.js"
-import { foldLabel, SSH_HOST_SUFFIX } from "$shared/workspace-presentation.js"
+import { foldLabel, sshHost } from "$shared/workspace-presentation.js"
 
 export { workspaceLabel }
 
 export function canonicalSshHost(workspace: Workspace): string {
-  return workspace.canonicalSSHHost || `${workspace.id}${SSH_HOST_SUFFIX}`
+  return (
+    workspace.canonicalSSHHost ||
+    sshHost(workspace.id, workspace.context ?? "default")
+  )
 }
 
 export function preferredSshHost(workspace: Workspace): string {
@@ -13,7 +16,7 @@ export function preferredSshHost(workspace: Workspace): string {
   if (workspace.pro || !workspace.sshHostAlias) {
     return canonicalSshHost(workspace)
   }
-  return `${workspace.sshHostAlias}${SSH_HOST_SUFFIX}`
+  return sshHost(workspace.sshHostAlias, workspace.context ?? "default")
 }
 
 export function workspaceMatchesQuery(
@@ -38,12 +41,15 @@ export function findLabelConflict(
   label: string,
   workspaces: Workspace[],
   ownId: string,
+  context = "default",
 ): Workspace | undefined {
   const needle = foldLabel(label)
   if (needle === "") return undefined
   return workspaces.find(
     (workspace) =>
-      workspace.id !== ownId && foldLabel(workspaceLabel(workspace)) === needle,
+      (workspace.context ?? "default") === context &&
+      workspace.id !== ownId &&
+      foldLabel(workspaceLabel(workspace)) === needle,
   )
 }
 
@@ -51,12 +57,14 @@ export function findAliasConflict(
   alias: string,
   workspaces: Workspace[],
   ownId: string,
+  context = "default",
 ): Workspace | undefined {
   const trimmed = alias.trim().toLowerCase()
   if (trimmed === "") return undefined
-  const host = `${trimmed}${SSH_HOST_SUFFIX}`
+  const host = sshHost(trimmed, context)
   return workspaces.find(
     (workspace) =>
+      (workspace.context ?? "default") === context &&
       workspace.id !== ownId &&
       [canonicalSshHost(workspace), preferredSshHost(workspace)].some(
         (candidate) => candidate.toLowerCase() === host,

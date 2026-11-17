@@ -3,7 +3,7 @@ title: Connect to a Workspace
 sidebar_label: Connect to a Workspace
 ---
 
-After a workspace is created, it accepts SSH connections at `WORKSPACE_NAME.devsy`. If you chose an IDE, Devsy opens it after the workspace starts.
+After a workspace is created, it accepts SSH connections at `WORKSPACE_NAME.CONTEXT_NAME.devsy`. If you chose an IDE, Devsy opens it after the workspace starts.
 
 Set the IDE with `--ide` when you start a workspace, or set a default for all workspaces:
 
@@ -30,7 +30,7 @@ Install the [Remote - SSH extension](https://marketplace.visualstudio.com/items?
 devsy workspace up my-workspace --ide vscode
 ```
 
-If that fails, connect VS Code to `WORKSPACE_NAME.devsy` over SSH.
+If that fails, connect VS Code to `WORKSPACE_NAME.CONTEXT_NAME.devsy` over SSH.
 
 For a slow SSH connection, set the Remote - SSH connection timeout in seconds:
 
@@ -50,9 +50,9 @@ Install [JetBrains Gateway](https://www.jetbrains.com/remote-development/gateway
 devsy workspace up my-workspace --ide goland
 ```
 
-Devsy installs the IDE server in the workspace and opens Gateway. Click **Check Connection and Continue** in the prefilled SSH dialog. If that fails, connect Gateway to `WORKSPACE_NAME.devsy` over SSH.
+Devsy installs the IDE server in the workspace and opens Gateway. Click **Check Connection and Continue** in the prefilled SSH dialog. If that fails, connect Gateway to `WORKSPACE_NAME.CONTEXT_NAME.devsy` over SSH.
 
-Fleet works only through a manually added SSH connection to `WORKSPACE_NAME.devsy`.
+Fleet works only through a manually added SSH connection to `WORKSPACE_NAME.CONTEXT_NAME.devsy`.
 
 ### Neovim Remote UI
 
@@ -64,10 +64,41 @@ without opening the UI.
 
 ### SSH
 
-When SSH configuration is enabled, Devsy adds a `WORKSPACE_NAME.devsy` entry to `~/.ssh/config` on the machine that runs Devsy when it creates a workspace.
+SSH hosts include the **Devsy context name**. For example, the same `nginx`
+project can run in local Docker under context `local` and in remote Kubernetes
+under context `k3s-awx-cluster`:
 
 ```sh
-ssh WORKSPACE_NAME.devsy
+ssh nginx.local.devsy
+ssh nginx.k3s-awx-cluster.devsy
+```
+
+These entries coexist. Recreating either workspace, including deleting it and
+creating it again with a new UID, updates its own entry. Its SSH address stays
+the same. An optional SSH host alias is also scoped to the context:
+`--ssh-host-alias editor` produces `editor.CONTEXT_NAME.devsy`.
+
+The context here is the Devsy context selected with `--context`; a provider's
+Kubernetes context is a separate setting and may have a different name.
+
+Managed blocks carry a `# Devsy Owner v2 ...` comment derived from the Devsy
+state directory (`--home` / `DEVSY_HOME`), context, and workspace name. The UID
+is excluded. This prevents another Devsy state directory from taking over an
+existing block while allowing ordinary rebuilds and recreation.
+
+On the next `workspace up`, Devsy migrates its old `WORKSPACE_NAME.devsy`
+block and UID-based owner marker when the marker or `ProxyCommand` identifies
+the same workspace and state directory. Blocks belonging to another context
+or state directory stay untouched. An old unmarked tunnel block cannot identify
+its context and stays untouched too. Devsy writes the migrated configuration
+atomically. Update manually configured SSH clients to use the scoped host;
+Devsy's IDE integrations select it automatically.
+
+
+When SSH configuration is enabled, Devsy adds a `WORKSPACE_NAME.CONTEXT_NAME.devsy` entry to `~/.ssh/config` on the machine that runs Devsy when it creates a workspace.
+
+```sh
+ssh WORKSPACE_NAME.CONTEXT_NAME.devsy
 ```
 
 Any IDE with remote SSH support can use this host. Without an `ssh` client, use the CLI:
@@ -80,7 +111,7 @@ devsy workspace ssh my-workspace --command "echo Hello World"
 SFTP uses the SSH username for file operations inside the workspace. Files you upload belong to that user, and access follows that user's permissions:
 
 ```sh
-sftp USER@WORKSPACE_NAME.devsy
+sftp USER@WORKSPACE_NAME.CONTEXT_NAME.devsy
 ```
 
 To get the host and remote user for a manually configured IDE connection, run this in the container terminal:
@@ -93,6 +124,9 @@ devsy container info --result-format json
 Run `devsy container info` inside the workspace container, not on your local machine. The printed `ssh` command works only from a client with the matching Devsy SSH configuration and a reachable transport. The `.devsy` suffix is an SSH alias that Devsy writes to the SSH config, not a network name.
 
 When Devsy runs on a remote VM, a separate laptop or IDE client needs its own working SSH transport or host configuration. `devsy container info` does not configure it.
+
+New containers also receive `DEVSY_WORKSPACE_CONTEXT` so `container info` prints
+the scoped SSH host. Recreate older containers to refresh that output.
 
 Docker Compose workspaces created before Devsy set `DEVSY_WORKSPACE_ID` in the service lack that variable, and `devsy container info` fails in them. Recreate the workspace to fix this.
 

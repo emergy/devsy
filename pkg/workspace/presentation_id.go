@@ -46,7 +46,7 @@ func ValidateRenameTarget(
 }
 
 func ValidatePreferredSSHHost(contextName, id, preferredHost string) error {
-	alias := strings.TrimSuffix(preferredHost, config.SSHHostSuffix)
+	alias := strings.TrimSuffix(preferredHost, config.SSHHost("", contextName))
 	if alias == "" || strings.EqualFold(alias, id) {
 		return nil
 	}
@@ -56,7 +56,7 @@ func ValidatePreferredSSHHost(contextName, id, preferredHost string) error {
 		return err
 	}
 
-	return checkAliasWorkspaceConflict(others, alias)
+	return checkAliasWorkspaceConflict(others, contextName, alias)
 }
 
 func checkWorkspaceIDHost(
@@ -72,7 +72,7 @@ func checkWorkspaceIDHost(
 	if err != nil {
 		return err
 	}
-	if err := checkAliasWorkspaceConflict(others, id); err != nil {
+	if err := checkAliasWorkspaceConflict(others, devsyConfig.DefaultContext, id); err != nil {
 		return fmt.Errorf("workspace id %q: %w", id, err)
 	}
 
@@ -80,7 +80,11 @@ func checkWorkspaceIDHost(
 	if err != nil {
 		return err
 	}
-	if err := checkAliasSSHConflict(paths, ownID+config.SSHHostSuffix, id); err != nil {
+	if err := checkAliasSSHConflict(
+		paths,
+		config.SSHHost(ownID, devsyConfig.DefaultContext),
+		config.SSHHost(id, devsyConfig.DefaultContext),
+	); err != nil {
 		return fmt.Errorf("workspace id %q: %w", id, err)
 	}
 

@@ -88,7 +88,7 @@ import {
 } from "$lib/utils/workspaceLabel.js"
 import {
   buildWorkspacePresentationRequest,
-  SSH_HOST_SUFFIX,
+  sshHost as scopedSshHost,
   validateDisplayLabel,
   validateSshAlias,
   type WorkspacePresentationBase,
@@ -144,11 +144,12 @@ let id = $derived(params.id ?? "")
 let workspace = $derived($workspaces.find((ws) => ws.id === id))
 let sourceDescription = $derived(describeWorkspaceSource(workspace?.source))
 let workspaceDisplayLabel = $derived(workspace ? workspaceLabel(workspace) : id)
+let sshSuffix = $derived(scopedSshHost("", workspace?.context || "default"))
 let canonicalHost = $derived(
-  workspace ? canonicalSshHost(workspace) : `${id}${SSH_HOST_SUFFIX}`,
+  workspace ? canonicalSshHost(workspace) : `${id}${sshSuffix}`,
 )
 let sshHost = $derived(
-  workspace ? preferredSshHost(workspace) : `${id}${SSH_HOST_SUFFIX}`,
+  workspace ? preferredSshHost(workspace) : `${id}${sshSuffix}`,
 )
 let isPlatformWorkspace = $derived(Boolean(workspace?.pro))
 
@@ -911,7 +912,7 @@ async function savePresentation() {
                     aria-describedby={presentationErrors.sshHostAlias ? "workspace-ssh-alias-hint workspace-ssh-alias-error" : "workspace-ssh-alias-hint"}
                     disabled={presentationSaving}
                   />
-                  <span class="font-mono text-sm text-muted-foreground" data-slot="workspace-ssh-alias-suffix">{SSH_HOST_SUFFIX}</span>
+                  <span class="font-mono text-sm text-muted-foreground" data-slot="workspace-ssh-alias-suffix">{sshSuffix}</span>
                 </div>
                 <p id="workspace-ssh-alias-hint" class="text-xs leading-5 text-muted-foreground">Preferred SSH host. The canonical host {canonicalHost} keeps working. Leave empty to use it.</p>
                 {#if presentationErrors.sshHostAlias}

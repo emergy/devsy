@@ -260,6 +260,7 @@ func (s *syncCmd) resolveUser(client clientpkg.BaseWorkspaceClient) error {
 	var err error
 	s.user, err = devssh.GetUser(
 		client.Workspace(),
+		client.Context(),
 		client.WorkspaceConfig().SSHConfigPath,
 		client.WorkspaceConfig().SSHConfigIncludePath,
 	)
