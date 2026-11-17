@@ -181,3 +181,12 @@ func serveSyncTestChannels(ctx context.Context, channels <-chan ssh.NewChannel) 
 		}
 	}
 }
+
+func TestSyncOptionalFileSizeLimit(t *testing.T) {
+	for _, size := range []int64{0, 256 << 20} {
+		cmd := &syncCmd{initial: "conflict", maxSize: size}
+		require.NoError(t, cmd.validate())
+	}
+	cmd := &syncCmd{initial: "conflict", maxSize: -1}
+	require.ErrorContains(t, cmd.validate(), "--max-file-size")
+}

@@ -17,6 +17,7 @@ type Baseline struct {
 	Version     int      `json:"version"`
 	Local       string   `json:"local"`
 	Remote      string   `json:"remote"`
+	RemoteUser  string   `json:"remoteUser,omitempty"`
 	Initialized bool     `json:"initialized"`
 	Entries     Snapshot `json:"entries"`
 }
@@ -28,11 +29,12 @@ type Change struct {
 }
 
 type Reconciler struct {
-	Base    *Baseline
-	Initial string
-	Delete  bool
-	DryRun  bool
-	Changes []Change
+	Base     *Baseline
+	Initial  string
+	Delete   bool
+	DryRun   bool
+	Changes  []Change
+	OnChange func(Change)
 }
 
 // Reconcile advances a path's baseline only after both endpoints agree.
@@ -100,6 +102,9 @@ func (r *Reconciler) reconcilePath(
 		return false, err
 	}
 	r.record(name, from)
+	if r.OnChange != nil {
+		r.OnChange(Change{Path: name, Direction: direction, Delete: from.Kind == ""})
+	}
 	return false, nil
 }
 
@@ -207,6 +212,9 @@ func transferFile(name string, endpoints endpointPair, entries entryPair) error 
 	file, err := endpoints.local.Read(name, entries.local)
 	if err != nil {
 		return err
+	}
+	if file.Reader != nil {
+		defer func() { _ = file.Reader.Close() }()
 	}
 	return endpoints.remote.Apply(name, entries.remote, file)
 }

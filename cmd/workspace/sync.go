@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"os"
 	"os/signal"
 	"path/filepath"
@@ -22,7 +21,6 @@ import (
 	"github.com/devsy-org/devsy/pkg/log"
 	"github.com/devsy-org/devsy/pkg/provider"
 	devssh "github.com/devsy-org/devsy/pkg/ssh"
-	"github.com/devsy-org/devsy/pkg/tunnel"
 	workspacepkg "github.com/devsy-org/devsy/pkg/workspace"
 	"github.com/devsy-org/devsy/pkg/workspacesync"
 	"github.com/moby/patternmatcher/ignorefile"
@@ -47,6 +45,7 @@ type syncRun struct {
 	dir       string
 	daemon    *workspacesync.Daemon
 	previous  string
+	journal   *workspacesync.Journal
 }
 
 func NewSyncCmd(global *flags.GlobalFlags) *cobra.Command {
@@ -93,7 +92,7 @@ func NewSyncCmd(global *flags.GlobalFlags) *cobra.Command {
 		"Additional .devsyignore-style exclusion (repeatable)",
 	)
 	f.Int64Var(&s.maxSize, "max-file-size", workspacesync.DefaultMaxFileSize,
-		"Maximum bytes per file, up to 67108864; larger files must be excluded")
+		"Maximum bytes per file (0 means unlimited)")
 	return cmd
 }
 
@@ -139,7 +138,7 @@ func (s *syncCmd) validate() error {
 		s.initial != workspacesync.InitialRemote {
 		return fmt.Errorf("--initial must be conflict, local, or remote")
 	}
-	if s.maxSize <= 0 || s.maxSize > workspacesync.DefaultMaxFileSize {
+	if s.maxSize < 0 {
 		return fmt.Errorf("invalid --max-file-size")
 	}
 	return s.validateControl()
@@ -223,13 +222,25 @@ func (s *syncCmd) run(
 	}
 	d, err := workspacesync.NewDaemon(
 		dir,
-		workspacesync.Status{State: "connecting", Local: local, Remote: s.remotePath},
+		workspacesync.Status{
+			State:   "connecting",
+			Local:   local,
+			Remote:  s.remotePath,
+			Delete:  s.deletions,
+			Initial: s.initial,
+		},
 		cancel,
 	)
 	if err != nil {
 		return err
 	}
 	defer d.Close()
+	journal, err := workspacesync.OpenJournal(filepath.Join(dir, workspacesync.JournalName))
+	if err != nil {
+		return err
+	}
+	journal.Record("started", local, nil)
+	defer func() { journal.Record("stopped", local, nil); _ = journal.Close() }()
 	run := &syncRun{
 		options:   s,
 		workspace: client,
@@ -237,6 +248,7 @@ func (s *syncCmd) run(
 		excludes:  excludes,
 		dir:       dir,
 		daemon:    d,
+		journal:   journal,
 	}
 	return run.reconnect(ctx)
 }
@@ -271,6 +283,7 @@ func (r *syncRun) reconnect(ctx context.Context) error {
 			message = err.Error()
 		}
 		r.daemon.Update("reconnecting", message, nil)
+		r.journal.Record("reconnecting", "", err)
 		log.Warnf("workspace sync disconnected: %s; retrying in 3s", message)
 		select {
 		case <-ctx.Done():
@@ -281,23 +294,10 @@ func (r *syncRun) reconnect(ctx context.Context) error {
 }
 
 func (r *syncRun) connect(ctx context.Context) error {
-	return tunnel.NewManagedSSHTunnel(ctx,
-		func(ctx context.Context, in io.Reader, out io.Writer) error {
-			cmd, err := tunnel.CreateSSHCommand(
-				ctx,
-				r.workspace,
-				r.options.user,
-				[]string{"--stdio", "--log-output=raw"},
-			)
-			if err != nil {
-				return err
-			}
-			if r.options.DevsyHome != "" {
-				cmd.Args = append(cmd.Args, "--home", r.options.DevsyHome)
-			}
-			cmd.Stdin, cmd.Stdout, cmd.Stderr = in, out, os.Stderr
-			return cmd.Run()
-		}, r.session,
+	return withSyncSSH(
+		ctx,
+		syncSSHOptions{client: r.workspace, user: r.options.user, home: r.options.DevsyHome},
+		r.session,
 	)
 }
 
@@ -311,6 +311,7 @@ func (r *syncRun) session(ctx context.Context, client *ssh.Client) error {
 	if err != nil {
 		return err
 	}
+	r.daemon.SetRemoteRoot(remote.Root)
 	baselinePath := filepath.Join(r.dir, "baseline.json")
 	base, err := workspacesync.LoadBaseline(
 		baselinePath,
@@ -320,10 +321,12 @@ func (r *syncRun) session(ctx context.Context, client *ssh.Client) error {
 	if err != nil {
 		return err
 	}
+	base.RemoteUser = r.options.user
 	reconciler := &workspacesync.Reconciler{
-		Base:    base,
-		Initial: r.options.initial,
-		Delete:  r.options.deletions,
+		Base:     base,
+		Initial:  r.options.initial,
+		Delete:   r.options.deletions,
+		OnChange: r.recordChange,
 	}
 	if r.options.dryRun {
 		return syncDryRun(r.tree, remote, reconciler)
@@ -357,7 +360,7 @@ func (r *syncRun) startRemote(
 	}
 	abort := func() { _ = client.Close() }
 	hello := workspacesync.Hello{
-		Version:     1,
+		Version:     workspacesync.ProtocolVersion,
 		Root:        r.options.remotePath,
 		Excludes:    r.excludes,
 		MaxFileSize: r.options.maxSize,
@@ -376,6 +379,7 @@ func (r *syncRun) report(conflicts []string) {
 	if len(conflicts) == 0 {
 		r.daemon.Update("watching", "", nil)
 		if r.previous != "watching" {
+			r.journal.Record("watching", r.tree.RootPath(), nil)
 			log.Infof("workspace sync watching %s", r.tree.RootPath())
 		}
 		r.previous = "watching"
@@ -388,9 +392,20 @@ func (r *syncRun) report(conflicts []string) {
 	)
 	current := strings.Join(conflicts, "\n")
 	if current != r.previous {
+		for _, path := range conflicts {
+			r.journal.Record("conflict", path, nil)
+		}
 		log.Warnf("workspace sync conflicts (files preserved): %q", conflicts)
 	}
 	r.previous = current
+}
+
+func (r *syncRun) recordChange(change workspacesync.Change) {
+	operation := change.Direction
+	if change.Delete {
+		operation += "-delete"
+	}
+	r.journal.Record(operation, change.Path, nil)
 }
 
 func syncDryRun(local, remote workspacesync.Endpoint, r *workspacesync.Reconciler) error {

@@ -2,6 +2,7 @@
 package workspacesync
 
 import (
+	"bytes"
 	"crypto/rand"
 	"crypto/sha256"
 	"errors"
@@ -18,7 +19,7 @@ import (
 )
 
 const (
-	DefaultMaxFileSize int64 = 64 << 20
+	DefaultMaxFileSize int64 = 0
 	fileKind                 = "file"
 	linkKind                 = "symlink"
 	internalDir              = ".devsy-internal"
@@ -40,8 +41,9 @@ type Entry struct {
 type Snapshot map[string]Entry
 
 type File struct {
-	Entry Entry  `json:"entry"`
-	Data  []byte `json:"data,omitempty"`
+	Entry  Entry         `json:"entry"`
+	Data   []byte        `json:"data,omitempty"`
+	Reader io.ReadCloser `json:"-"`
 }
 
 type Endpoint interface {
@@ -59,8 +61,8 @@ type Tree struct {
 }
 
 func OpenTree(dir string, excludes []string, maxSize int64) (*Tree, error) {
-	if maxSize <= 0 || maxSize > DefaultMaxFileSize {
-		return nil, fmt.Errorf("max file size must be between 1 and %d bytes", DefaultMaxFileSize)
+	if maxSize < 0 {
+		return nil, fmt.Errorf("max file size must be nonnegative (0 means unlimited)")
 	}
 	matcher, err := patternmatcher.New(excludes)
 	if err != nil {
@@ -96,7 +98,14 @@ func (t *Tree) Scan() (Snapshot, error) {
 }
 
 func (t *Tree) Read(name string, expected Entry) (File, error) {
-	entry, data, err := t.read(name, true)
+	if err := t.validate(name); err != nil {
+		return File{}, err
+	}
+	info, err := t.root.Lstat(name)
+	if err == nil && info.Mode().IsRegular() {
+		return t.openSource(name, expected, info)
+	}
+	entry, data, err := t.read(name)
 	if err != nil {
 		return File{}, err
 	}
@@ -155,7 +164,7 @@ func (t *Tree) scanEntry(name string, d fs.DirEntry, result Snapshot) error {
 	if d.IsDir() {
 		return nil
 	}
-	entry, _, err := t.read(name, false)
+	entry, _, err := t.read(name)
 	if err != nil {
 		return fmt.Errorf("scan %q: %w", name, err)
 	}
@@ -223,7 +232,7 @@ func (t *Tree) validateAncestors(name string) error {
 	return nil
 }
 
-func (t *Tree) read(name string, content bool) (Entry, []byte, error) {
+func (t *Tree) read(name string) (Entry, []byte, error) {
 	if err := t.validate(name); err != nil {
 		return Entry{}, nil, err
 	}
@@ -241,14 +250,14 @@ func (t *Tree) read(name string, content bool) (Entry, []byte, error) {
 	if err := t.validateRegular(info); err != nil {
 		return Entry{}, nil, err
 	}
-	return t.readRegular(name, info, content)
+	return t.readRegular(name, info)
 }
 
 func (t *Tree) validateRegular(info os.FileInfo) error {
 	if !info.Mode().IsRegular() {
 		return fmt.Errorf("unsupported file type: %s", info.Mode().Type())
 	}
-	if info.Size() > t.max {
+	if t.max > 0 && info.Size() > t.max {
 		return fmt.Errorf(
 			"file exceeds %d byte limit; exclude it or increase --max-file-size",
 			t.max,
@@ -257,7 +266,7 @@ func (t *Tree) validateRegular(info os.FileInfo) error {
 	return nil
 }
 
-func (t *Tree) readRegular(name string, info os.FileInfo, content bool) (Entry, []byte, error) {
+func (t *Tree) readRegular(name string, info os.FileInfo) (Entry, []byte, error) {
 	f, err := t.root.Open(name)
 	if err != nil {
 		return Entry{}, nil, err
@@ -270,7 +279,7 @@ func (t *Tree) readRegular(name string, info os.FileInfo, content bool) (Entry, 
 	if !before.Mode().IsRegular() || !os.SameFile(info, before) {
 		return Entry{}, nil, ErrChanged
 	}
-	entry, data, err := t.hashFile(f, content, before)
+	entry, err := t.hashFile(f, before)
 	if err != nil {
 		return Entry{}, nil, err
 	}
@@ -281,7 +290,7 @@ func (t *Tree) readRegular(name string, info os.FileInfo, content bool) (Entry, 
 	if changedDuringRead(before, after) {
 		return Entry{}, nil, ErrChanged
 	}
-	return entry, data, nil
+	return entry, nil, nil
 }
 
 func changedDuringRead(before, after os.FileInfo) bool {
@@ -289,29 +298,20 @@ func changedDuringRead(before, after os.FileInfo) bool {
 		before.Mode() != after.Mode()
 }
 
-func (t *Tree) hashFile(f *os.File, content bool, info os.FileInfo) (Entry, []byte, error) {
+func (t *Tree) hashFile(f *os.File, info os.FileInfo) (Entry, error) {
 	hash := sha256.New()
-	var data []byte
-	var size int64
-	var err error
-	if content {
-		data, err = io.ReadAll(io.LimitReader(f, t.max+1))
-		size = int64(len(data))
-		_, _ = hash.Write(data)
-	} else {
-		size, err = io.Copy(hash, io.LimitReader(f, t.max+1))
-	}
+	size, err := io.Copy(hash, t.limited(f))
 	if err != nil {
-		return Entry{}, nil, err
+		return Entry{}, err
 	}
-	if size > t.max {
-		return Entry{}, nil, ErrChanged
+	if t.max > 0 && size > t.max {
+		return Entry{}, ErrChanged
 	}
 	return Entry{
 		Kind: fileKind,
 		Hash: fmt.Sprintf("%x", hash.Sum(nil)),
 		Mode: uint32(info.Mode().Perm()),
-	}, data, nil
+	}, nil
 }
 
 func identity(kind string, data []byte, mode uint32) Entry {
@@ -320,21 +320,22 @@ func identity(kind string, data []byte, mode uint32) Entry {
 }
 
 func (t *Tree) validateFile(file File) error {
-	if int64(len(file.Data)) > t.max {
+	if t.max > 0 && int64(len(file.Data)) > t.max {
 		return fmt.Errorf("incoming file exceeds size limit")
 	}
 	if file.Entry.Kind != fileKind && file.Entry.Kind != linkKind {
 		return fmt.Errorf("unsupported incoming file type")
 	}
 	if file.Entry.Mode & ^uint32(0o777) != 0 ||
-		identity(file.Entry.Kind, file.Data, file.Entry.Mode) != file.Entry {
+		(file.Reader == nil && identity(file.Entry.Kind, file.Data, file.Entry.Mode) != file.Entry) ||
+		(file.Entry.Kind == linkKind && file.Reader != nil) {
 		return fmt.Errorf("invalid incoming file identity")
 	}
 	return nil
 }
 
 func (t *Tree) checkCurrent(name string, expected Entry) error {
-	current, _, err := t.read(name, false)
+	current, _, err := t.read(name)
 	if err != nil {
 		return err
 	}
@@ -362,7 +363,7 @@ func (t *Tree) stage(name string, file File) error {
 	if err != nil {
 		return err
 	}
-	err = writeStagedFile(f, file)
+	err = t.writeStagedFile(f, file)
 	closeErr := f.Close()
 	if err != nil {
 		return err
@@ -370,9 +371,21 @@ func (t *Tree) stage(name string, file File) error {
 	return closeErr
 }
 
-func writeStagedFile(f *os.File, file File) error {
-	if _, err := f.Write(file.Data); err != nil {
+func (t *Tree) writeStagedFile(f *os.File, file File) error {
+	source := io.Reader(bytes.NewReader(file.Data))
+	if file.Reader != nil {
+		source = file.Reader
+	}
+	hash := sha256.New()
+	size, err := io.Copy(io.MultiWriter(f, hash), t.limited(source))
+	if err != nil {
 		return err
+	}
+	if t.max > 0 && size > t.max {
+		return fmt.Errorf("incoming file exceeds %d byte limit", t.max)
+	}
+	if fmt.Sprintf("%x", hash.Sum(nil)) != file.Entry.Hash {
+		return fmt.Errorf("invalid incoming file identity: %w", ErrChanged)
 	}
 	if err := f.Chmod(fs.FileMode(file.Entry.Mode)); err != nil {
 		return err

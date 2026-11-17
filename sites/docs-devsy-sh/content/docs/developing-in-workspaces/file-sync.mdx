@@ -48,10 +48,60 @@ devsy workspace sync . --status
 devsy workspace sync . --stop
 ```
 
-Status is JSON and includes `state`, `lastSync`, `error`, and `conflicts`. States are
+Status is JSON and includes `state`, `lastSync`, `error`, `conflicts`, `delete`, and `initial`. States are
 `connecting`, `watching`, `conflict`, and `reconnecting`. Errors and conflict paths
 also appear in the foreground output or the background log. The startup message
 prints the log path. There is one sync worker per Devsy context and workspace.
+
+## Start sync together with the workspace
+
+```bash
+devsy workspace up . --sync
+```
+
+After successful workspace setup, this starts the equivalent of
+`workspace sync . --background --delete --initial=local`, before launching the IDE.
+With terminal editors such as Neovim, synchronization therefore runs while the
+editor is open. The flag applies to local-folder workspaces and cannot be combined
+with `--prebuild`. It is a host-side option and is not sent to the container's setup.
+
+The flag explicitly enables deletion propagation and local preference for initial
+differences. It does not synchronize the source before the current build. To preview
+these settings, use `workspace sync . --dry-run --delete --initial=local` against an
+already running workspace first. An existing worker with the same settings is
+reused. If it has different settings, stop it with `workspace sync . --stop` before
+using `up --sync`.
+
+## Read local and remote sync journals
+
+```bash
+devsy workspace logs . --source sync-local
+devsy workspace logs . --source sync-remote
+devsy workspace logs . --source sync-local -f --limit 100
+devsy workspace logs . --source sync-remote -f --limit 100
+```
+
+Both sources print the last 200 lines by default; `--limit` accepts 1–10000. `-f`
+continues reading appended events and follows journal rotation. Run, hook, and
+invocation selectors belong to `--source setup` and are rejected for sync journals.
+
+The local event journal is saved in the workspace's `sync/events.log` in both
+foreground and background mode. It is readable without a running container.
+For older background sessions without an event journal, `sync-local` falls back to
+`sync/daemon.log`. That console log remains the background worker's diagnostic log.
+
+The remote journal is created by the sync server under
+`/tmp/devsy-sync-<uid>/<project-root-hash>/events.log`, outside the project. Reading
+it requires a running workspace and working SSH access, but not an active sync
+session. It is not mirrored into the local journal and disappears when the
+container's temporary filesystem is discarded. `sync-remote` uses the root and
+SSH user saved by sync; `--remote-path` and `--user` override them for reading.
+
+Event journals are JSON lines with a timestamp, operation, path, and optional error.
+They record connection state, file operations, conflicts, and failures, without file
+contents. Known environment secrets are redacted. Each journal rotates after 8 MiB
+and keeps one backup; normal reads select the current file. Reading a journal does
+not create it or start synchronization.
 
 ## Scope and exclusions
 
@@ -123,9 +173,23 @@ initial workspace archive upload, which rejects links escaping its extraction ro
 
 Empty directories, directory permission changes, ownership, ACLs, extended
 attributes, special files, and hard-link relationships are not synchronized. Resolve
-file/directory replacements manually. The maximum file size is 64 MiB; use
-`--max-file-size` to lower it and exclusions for larger files. An oversized file or
+file/directory replacements manually. File size is unlimited by default. Regular
+files travel in binary chunks of at most 256 KiB; memory used for the file body does
+not grow with its size. Use `--max-file-size BYTES` to impose an optional limit,
+or `--max-file-size 0` for no limit. A file exceeding an explicit limit or an
 unsupported file type stops the reconciliation pass and is reported as an error.
+
+The receiver verifies the complete content hash and source completion status before
+atomically publishing a staged file. Interrupted transfers and source changes leave
+the existing destination intact and do not advance that file's common baseline.
+The transfer timeout measures inactivity, so a progressing large transfer is not
+cut off by a total duration limit.
+
+This requires sync protocol version 2 on both endpoints. After upgrading the CLI,
+stop an existing sync daemon with `devsy workspace sync . --stop`, update the
+workspace agent with `devsy workspace up . --recreate --sync`, and allow it to start a new
+worker. `up --sync` reports an outdated or unhealthy daemon instead of announcing
+that synchronization is working.
 
 Synchronizing `devcontainer.json` does not rebuild the container. Once it has reached
 the remote tree, run `devsy workspace up . --recreate` to apply it. `--recreate`

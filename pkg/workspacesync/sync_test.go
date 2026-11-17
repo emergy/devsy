@@ -4,6 +4,7 @@ package workspacesync
 import (
 	"context"
 	"encoding/binary"
+	"io"
 	"net"
 	"os"
 	"path/filepath"
@@ -120,7 +121,10 @@ func (s *SyncSuite) TestCompareBeforeApplyAndRead() {
 	snapshot, err := s.left.Scan()
 	s.Require().NoError(err)
 	s.put(s.left, "a", "concurrent edit")
-	_, err = s.left.Read("a", snapshot["a"])
+	file, err := s.left.Read("a", snapshot["a"])
+	s.Require().NoError(err)
+	_, err = io.Copy(io.Discard, file.Reader)
+	s.Require().NoError(file.Reader.Close())
 	s.ErrorIs(err, ErrChanged)
 	data := []byte("would overwrite")
 	err = s.left.Apply("a", snapshot["a"], File{Entry: identity("file", data, 0o644), Data: data})
@@ -224,7 +228,7 @@ func (s *SyncSuite) TestRemoteLockRejectsSecondClient() {
 		done <- Serve(context.Background(), server, server)
 	}()
 	_, err := Connect(client, client, func() { _ = client.Close() }, Hello{
-		Version: 1, Root: s.right.RootPath(), MaxFileSize: DefaultMaxFileSize,
+		Version: ProtocolVersion, Root: s.right.RootPath(), MaxFileSize: DefaultMaxFileSize,
 	})
 	s.ErrorContains(err, "another sync client")
 	s.ErrorContains(<-done, "another sync client")
@@ -240,7 +244,7 @@ func connectTestServer(t *testing.T, root string) (*Remote, func()) {
 		client,
 		client,
 		func() { _ = client.Close() },
-		Hello{Version: 1, Root: root, MaxFileSize: DefaultMaxFileSize},
+		Hello{Version: ProtocolVersion, Root: root, MaxFileSize: DefaultMaxFileSize},
 	)
 	require.NoError(t, err)
 	return remote, func() {

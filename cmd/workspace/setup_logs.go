@@ -50,7 +50,7 @@ const (
 	reasonNoWorkspace = "no_workspace"
 )
 
-// setupLogsFlags are the flags that only apply to --source setup.
+// setupLogsFlags holds shared log selectors; run and hook selectors apply only to setup.
 type setupLogsFlags struct {
 	Source     string
 	List       bool
@@ -68,7 +68,7 @@ func registerSetupLogsFlags(c *cobra.Command, f *setupLogsFlags) {
 			&f.Source,
 			names.Source,
 			sourceContainer,
-			"What to read: container (runtime logs) or setup (retained build and lifecycle output)",
+			"What to read: container, setup, sync-local, or sync-remote",
 		),
 		cliflags.Bool(&f.List, flagList, false,
 			"List retained setup runs, newest first (--source setup)"),
@@ -78,24 +78,36 @@ func registerSetupLogsFlags(c *cobra.Command, f *setupLogsFlags) {
 			"Only this lifecycle hook, such as postCreateCommand (--source setup)"),
 		cliflags.String(&f.Invocation, flagInvocation, "",
 			"Only this invocation ID (--source setup)"),
-		cliflags.Bool(&f.Follow, names.Follow, false,
-			"Keep reading the run until it completes (--source setup)").Shorthand("f"),
+		cliflags.Bool(
+			&f.Follow,
+			names.Follow,
+			false,
+			"Follow setup output or sync journals (--source setup, sync-local, sync-remote)",
+		).Shorthand("f"),
 		cliflags.String(&f.After, flagAfter, "",
 			"Cursor from the previous page (--source setup)"),
 		cliflags.Int(&f.Limit, flagLimit, 0,
-			"Most records per page, or runs with --list (--source setup)"),
+			"Setup page size, or last sync journal lines (sync default: 200)"),
 	)
 }
 
 // validateSource rejects bad or conflicting selectors before any I/O.
 func (cmd *LogsCmd) validateSource(args []string) error {
+	if cmd.Source != sourceSyncRemote && (cmd.SyncRemotePath != "" || cmd.SyncUser != "") {
+		return fmt.Errorf("--remote-path and --user require --source sync-remote")
+	}
 	switch cmd.Source {
 	case "", sourceContainer:
 		return cmd.rejectSetupOnlyFlags()
 	case sourceSetup:
 		return cmd.validateSetup(args)
+	case sourceSyncLocal, sourceSyncRemote:
+		return cmd.validateSyncLogs(args)
 	default:
-		return fmt.Errorf("unknown --source %q, choose container or setup", cmd.Source)
+		return fmt.Errorf(
+			"unknown --source %q, choose container, setup, sync-local, or sync-remote",
+			cmd.Source,
+		)
 	}
 }
 
@@ -106,11 +118,18 @@ func (cmd *LogsCmd) rejectSetupOnlyFlags() error {
 		flagAfter: cmd.After != "", flagLimit: cmd.Limit != 0,
 	} {
 		if set {
-			return fmt.Errorf("--%s requires --source setup", flag)
+			return requiredLogSource(flag)
 		}
 	}
 
 	return nil
+}
+
+func requiredLogSource(flag string) error {
+	if flag == names.Follow || flag == flagLimit {
+		return fmt.Errorf("--%s requires --source setup, sync-local or sync-remote", flag)
+	}
+	return fmt.Errorf("--%s requires --source setup", flag)
 }
 
 func (cmd *LogsCmd) validateSetup(args []string) error {

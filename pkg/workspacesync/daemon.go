@@ -18,13 +18,16 @@ import (
 )
 
 type Status struct {
-	PID       int       `json:"pid"`
-	State     string    `json:"state"`
-	Local     string    `json:"local"`
-	Remote    string    `json:"remote"`
-	LastSync  time.Time `json:"lastSync,omitzero"`
-	Error     string    `json:"error,omitempty"`
-	Conflicts []string  `json:"conflicts,omitempty"`
+	ProtocolVersion int       `json:"protocolVersion"`
+	Delete          bool      `json:"delete"`
+	Initial         string    `json:"initial,omitempty"`
+	PID             int       `json:"pid"`
+	State           string    `json:"state"`
+	Local           string    `json:"local"`
+	Remote          string    `json:"remote"`
+	LastSync        time.Time `json:"lastSync,omitzero"`
+	Error           string    `json:"error,omitempty"`
+	Conflicts       []string  `json:"conflicts,omitempty"`
 }
 
 type controlAddress struct {
@@ -55,6 +58,7 @@ func NewDaemon(dir string, status Status, cancel context.CancelFunc) (*Daemon, e
 	}
 	d := &Daemon{status: status, listener: ln, lock: lock, file: filepath.Join(dir, "control.json")}
 	d.status.PID = os.Getpid()
+	d.status.ProtocolVersion = ProtocolVersion
 	control := controlAddress{Address: ln.Addr().String(), Token: fmt.Sprintf("%x", randomBytes())}
 	if err := writeControl(d.file, control); err != nil {
 		_ = ln.Close()
@@ -108,6 +112,12 @@ func (d *Daemon) Close() {
 	_ = d.server.Close()
 	_ = os.Remove(d.file)
 	_ = d.lock.Unlock()
+}
+
+func (d *Daemon) SetRemoteRoot(root string) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	d.status.Remote = root
 }
 
 func (d *Daemon) handler(token string, cancel context.CancelFunc) http.Handler {
