@@ -26,6 +26,8 @@ type LogsCmd struct {
 	*flags.GlobalFlags
 
 	setupLogsFlags
+	SyncRemotePath string
+	SyncUser       string
 }
 
 // NewLogsCmd creates a new destroy command.
@@ -56,6 +58,10 @@ func NewLogsCmd(globalFlags *flags.GlobalFlags) *cobra.Command {
 	}
 
 	registerSetupLogsFlags(startCmd, &cmd.setupLogsFlags)
+	startCmd.Flags().
+		StringVar(&cmd.SyncRemotePath, "remote-path", "", "Project root for --source sync-remote")
+	startCmd.Flags().
+		StringVar(&cmd.SyncUser, "user", "", "SSH user for --source sync-remote (default: sync session user)")
 
 	return startCmd
 }
@@ -68,6 +74,9 @@ func (cmd *LogsCmd) Run(ctx context.Context, args []string) error {
 	}
 	if cmd.Source == sourceSetup {
 		return cmd.runSetup(ctx, args)
+	}
+	if cmd.Source == sourceSyncLocal || cmd.Source == sourceSyncRemote {
+		return cmd.runSyncLogs(ctx, args)
 	}
 
 	devsyConfig, err := config.LoadConfig(cmd.Context, cmd.Provider)

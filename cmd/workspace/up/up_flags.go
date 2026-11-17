@@ -8,6 +8,8 @@ import (
 )
 
 func (cmd *UpCmd) registerFlags(upCmd *cobra.Command) {
+	upCmd.Flags().BoolVar(&cmd.Sync, "sync", false,
+		"After startup, synchronize source files in background with --delete --initial=local")
 	cmd.registerSSHFlags(upCmd)
 	cmd.registerDotfilesFlags(upCmd)
 	cmd.registerDevContainerFlags(upCmd)

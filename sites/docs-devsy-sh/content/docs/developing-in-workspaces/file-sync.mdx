@@ -1,0 +1,200 @@
+---
+title: Synchronize Local Workspace Files
+---
+
+## Start a synchronization daemon
+
+For workspaces created from a local folder, `workspace sync` watches source files
+locally and in the container and transfers changes in both directions. Linux uses
+inotify through fsnotify. The implementation supports Linux and macOS hosts and
+Linux containers; Windows hosts are currently rejected. Linux is covered by the
+runtime tests.
+
+Both your local CLI and the container agent need a Devsy build with `workspace sync`
+support. Start the workspace first. Synchronization needs working SSH access; it
+does not build or repair a container whose initial setup has failed.
+
+From the local project directory, preview the first synchronization:
+
+```bash
+devsy workspace sync . --dry-run
+```
+
+Files present on just one side are copied to the other. Different existing files
+are reported as conflicts. If you deliberately want the local versions to resolve
+initial differences, preview and then start with that preference:
+
+```bash
+devsy workspace sync . --dry-run --initial=local
+devsy workspace sync . --background --initial=local
+```
+
+Use `--initial=remote` to prefer container files during the initial comparison.
+These preferences never override conflicting edits to a file with an established
+common baseline. With the default `--initial=conflict`, resolve initial conflicts
+manually or stop the daemon and restart with an explicit initial preference.
+
+To keep synchronization in your terminal instead of detaching:
+
+```bash
+devsy workspace sync .
+```
+
+Ctrl-C stops foreground synchronization. Background mode returns after the local
+worker has started; it may still be connecting or reconciling. Check its status:
+
+```bash
+devsy workspace sync . --status
+devsy workspace sync . --stop
+```
+
+Status is JSON and includes `state`, `lastSync`, `error`, `conflicts`, `delete`, and `initial`. States are
+`connecting`, `watching`, `conflict`, and `reconnecting`. Errors and conflict paths
+also appear in the foreground output or the background log. The startup message
+prints the log path. There is one sync worker per Devsy context and workspace.
+
+## Start sync together with the workspace
+
+```bash
+devsy workspace up . --sync
+```
+
+After successful workspace setup, this starts the equivalent of
+`workspace sync . --background --delete --initial=local`, before launching the IDE.
+With terminal editors such as Neovim, synchronization therefore runs while the
+editor is open. The flag applies to local-folder workspaces and cannot be combined
+with `--prebuild`. It is a host-side option and is not sent to the container's setup.
+
+The flag explicitly enables deletion propagation and local preference for initial
+differences. It does not synchronize the source before the current build. To preview
+these settings, use `workspace sync . --dry-run --delete --initial=local` against an
+already running workspace first. An existing worker with the same settings is
+reused. If it has different settings, stop it with `workspace sync . --stop` before
+using `up --sync`.
+
+## Read local and remote sync journals
+
+```bash
+devsy workspace logs . --source sync-local
+devsy workspace logs . --source sync-remote
+devsy workspace logs . --source sync-local -f --limit 100
+devsy workspace logs . --source sync-remote -f --limit 100
+```
+
+Both sources print the last 200 lines by default; `--limit` accepts 1–10000. `-f`
+continues reading appended events and follows journal rotation. Run, hook, and
+invocation selectors belong to `--source setup` and are rejected for sync journals.
+
+The local event journal is saved in the workspace's `sync/events.log` in both
+foreground and background mode. It is readable without a running container.
+For older background sessions without an event journal, `sync-local` falls back to
+`sync/daemon.log`. That console log remains the background worker's diagnostic log.
+
+The remote journal is created by the sync server under
+`/tmp/devsy-sync-<uid>/<project-root-hash>/events.log`, outside the project. Reading
+it requires a running workspace and working SSH access, but not an active sync
+session. It is not mirrored into the local journal and disappears when the
+container's temporary filesystem is discarded. `sync-remote` uses the root and
+SSH user saved by sync; `--remote-path` and `--user` override them for reading.
+
+Event journals are JSON lines with a timestamp, operation, path, and optional error.
+They record connection state, file operations, conflicts, and failures, without file
+contents. Known environment secrets are redacted. Each journal rotates after 8 MiB
+and keeps one backup; normal reads select the current file. Reading a journal does
+not create it or start synchronization.
+
+## Scope and exclusions
+
+The source is the workspace's saved local folder. The remote destination defaults
+to the saved workspace mount target, falling back to the SSH session's project
+working directory. An automatic fallback to the user's home directory is refused.
+Use `--remote-path=/workspaces/my-project` to select the remote source root explicitly.
+The command uses the saved SSH user; `--user=emergy` overrides it.
+
+Only the project source tree is synchronized. Additional mounts, including a HOME
+bind mount, are not included. `.git`, `.devsy-internal`, and temporary files whose
+names start with `.devsy-sync-` are always excluded. Local `.devsyignore` patterns
+are applied on both sides; `.gitignore` is not read automatically. Add exclusions:
+
+```bash
+devsy workspace sync . --background --exclude=node_modules --exclude=.tmp
+```
+
+Patterns use the same Docker ignore syntax as [workspace uploads](./create-a-workspace.mdx).
+They are loaded at startup; restart sync after changing `.devsyignore` or exclusions.
+Do not use different exclusion policies in concurrent workers on different computers.
+
+## Conflicts, deletions, and reconnects
+
+The worker hashes file contents and remembers each path's last common content and
+permission mode. A single-sided edit is transferred. If both sides change a file
+differently, that path is left untouched and reported as a conflict. Other paths
+continue syncing. Resolve a conflict by making both copies identical, or restore
+one side to the common version so the other edit can be transferred.
+
+File deletion is disabled by default. A single-sided deletion is reported as a
+conflict rather than recreating or removing the other copy. To propagate deletions
+of files with established common history, stop sync, preview, and restart:
+
+```bash
+devsy workspace sync . --stop
+devsy workspace sync . --dry-run --delete
+devsy workspace sync . --background --delete
+```
+
+Deletion against a simultaneous edit remains a conflict. A rename is treated as
+creation plus deletion, so `--delete` is needed to remove the old path.
+
+Events are coalesced into 250 ms intervals. Both sides perform content scans when
+changes are observed, with a full verification at least every 30 seconds. This
+favors correctness over large-tree performance: exclude caches and dependency trees.
+Writes use a temporary file and atomic rename, checking the destination again
+before replacement. These checks detect concurrent edits but do not provide a
+filesystem transaction with arbitrary editors.
+
+After connection failure, the worker retries every three seconds and compares both
+sides against its saved baseline. Offline edits on both sides are checked for
+conflicts. Stop and restart preserve the baseline; deleting it loses that history.
+Local state, the log, and the private control endpoint description live in the
+workspace's Devsy state directory under `sync/`. Deleting a workspace through Devsy
+stops its local sync worker before teardown. Stopping a container leaves the worker
+waiting to reconnect; use `sync --stop` to stop it too.
+
+The container side runs as the workspace SSH user over Devsy's existing transport.
+No new container port, Service, or Ingress is needed. A token-protected loopback
+listener on the local computer serves only daemon status and shutdown requests.
+
+## Limits
+
+Regular files and symbolic links are transferred. Symbolic links are preserved as
+links, including absolute targets; their targets are never copied through the link.
+Operations beneath a symbolic-link directory are rejected. This differs from the
+initial workspace archive upload, which rejects links escaping its extraction root.
+
+Empty directories, directory permission changes, ownership, ACLs, extended
+attributes, special files, and hard-link relationships are not synchronized. Resolve
+file/directory replacements manually. File size is unlimited by default. Regular
+files travel in binary chunks of at most 256 KiB; memory used for the file body does
+not grow with its size. Use `--max-file-size BYTES` to impose an optional limit,
+or `--max-file-size 0` for no limit. A file exceeding an explicit limit or an
+unsupported file type stops the reconciliation pass and is reported as an error.
+
+The receiver verifies the complete content hash and source completion status before
+atomically publishing a staged file. Interrupted transfers and source changes leave
+the existing destination intact and do not advance that file's common baseline.
+The transfer timeout measures inactivity, so a progressing large transfer is not
+cut off by a total duration limit.
+
+This requires sync protocol version 2 on both endpoints. After upgrading the CLI,
+stop an existing sync daemon with `devsy workspace sync . --stop`, update the
+workspace agent with `devsy workspace up . --recreate --sync`, and allow it to start a new
+worker. `up --sync` reports an outdated or unhealthy daemon instead of announcing
+that synchronization is working.
+
+Synchronizing `devcontainer.json` does not rebuild the container. Once it has reached
+the remote tree, run `devsy workspace up . --recreate` to apply it. `--recreate`
+preserves source volumes and `--no-cache` controls image build caching; neither flag
+starts continuous file synchronization.
+
+The remote source root is locked too: a second client using the same SSH account from another computer or local
+workspace cannot synchronize the same root concurrently.

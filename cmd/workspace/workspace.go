@@ -17,6 +17,7 @@ func NewWorkspaceCmd(globalFlags *flags.GlobalFlags) *cobra.Command {
 	cmd.AddCommand(NewStopCmd(globalFlags))
 	cmd.AddCommand(NewDeleteCmd(globalFlags))
 	cmd.AddCommand(NewSSHCmd(globalFlags))
+	cmd.AddCommand(NewSyncCmd(globalFlags))
 	cmd.AddCommand(NewExecCmd(globalFlags))
 	cmd.AddCommand(NewListCmd(globalFlags))
 	cmd.AddCommand(NewStatusCmd(globalFlags))

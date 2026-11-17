@@ -56,6 +56,8 @@ type UpCmd struct {
 	SSHTunnelMode      bool
 	IDELaunch          opener.IDELaunchMode
 	Reconfigure        bool
+	Sync               bool
+	runSyncCommand     func(context.Context, []string) ([]byte, error)
 
 	SSHConfigPath      string
 	SecretsFile        string
@@ -303,6 +305,9 @@ func (cmd *UpCmd) runWorkspace(
 	if err := cmd.validateInteractiveRoute(client); err != nil {
 		return err
 	}
+	if err := cmd.validateSyncSource(client); err != nil {
+		return err
+	}
 	cmd.LifecycleTerminal = nil
 	cmd.prepareWorkspace(client)
 
@@ -454,6 +459,9 @@ func (cmd *UpCmd) finalizeUp(ctx context.Context, args *finalizeUpArgs) error {
 		defer cleanup()
 	}
 	cmd.reconfigureSSHPhase(ctx, args)
+	if err := cmd.startWorkspaceSync(ctx, args); err != nil {
+		return reportErr(err, args.emitJSON, args.out)
+	}
 	ideURL, err := cmd.launchIDEPhase(ctx, args)
 	if err != nil {
 		return reportErr(err, args.emitJSON, args.out)
