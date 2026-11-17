@@ -34,6 +34,7 @@ func NewInternalCmd(globalFlags *flags.GlobalFlags) *cobra.Command {
 		return c
 	}
 	cmd.AddCommand(withPreRun(NewHTTPCmd(globalFlags)))
+	cmd.AddCommand(withPreRun(NewSyncServerCmd()))
 	cmd.AddCommand(withPreRun(NewJSONCmd(globalFlags)))
 	cmd.AddCommand(withPreRun(NewStringsCmd(globalFlags)))
 	cmd.AddCommand(withPreRun(NewSSHServerCmd(globalFlags)))

@@ -15,6 +15,7 @@ import (
 	"github.com/devsy-org/devsy/pkg/platform"
 	providerpkg "github.com/devsy-org/devsy/pkg/provider"
 	progress "github.com/devsy-org/devsy/pkg/status"
+	"github.com/devsy-org/devsy/pkg/workspacesync"
 )
 
 // DeleteOptions holds the parameters for deleting a workspace.
@@ -45,6 +46,11 @@ func Delete(ctx context.Context, opts DeleteOptions) (string, error) {
 	}
 
 	defer opener.KillBrowserTunnel(client.Context(), client.Workspace())
+	if dir, err := providerpkg.GetWorkspaceDir(client.Context(), client.Workspace()); err == nil {
+		if err := workspacesync.Stop(ctx, filepath.Join(dir, "sync")); err != nil {
+			return "", fmt.Errorf("stop workspace sync before deletion: %w", err)
+		}
+	}
 
 	// A surviving detached up worker can recreate resources during or after
 	// the delete, so quiescence failure blocks even a forced delete.

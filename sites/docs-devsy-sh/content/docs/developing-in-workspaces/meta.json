@@ -4,6 +4,7 @@
     "create-a-workspace",
     "connect-to-a-workspace",
     "neovim",
+    "file-sync",
     "devcontainer-json",
     "devcontainer-overlay",
     "prebuild-a-workspace",
