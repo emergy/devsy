@@ -311,13 +311,14 @@ func TestStreamMountRPC_SourceReadFailureAfterPayloadFailsExtraction(t *testing.
 	}
 	root := t.TempDir()
 	writeFiles(t, root, mountRPCPrefixFile, "z-unreadable/hidden.txt")
+	const prefixSize = 2*10*1024 - 3*512
 	// Align header, payload and success terminator to the RPC buffer boundary:
 	// closing a failed tar would otherwise flush a complete-looking archive.
 	require.NoError(
 		t,
 		os.WriteFile(
 			filepath.Join(root, mountRPCPrefixFile),
-			bytes.Repeat([]byte("a"), 2*10*1024-3*512),
+			bytes.Repeat([]byte("a"), prefixSize),
 			0o600,
 		),
 	)
@@ -338,12 +339,27 @@ func TestStreamMountRPC_SourceReadFailureAfterPayloadFailsExtraction(t *testing.
 	stream, err := client.StreamMount(ctx, &tunnel.StreamMountRequest{Mount: mount.String()})
 	require.NoError(t, err)
 	dest := t.TempDir()
-	err = extract.Extract(NewStreamReader(stream), dest)
+	destination := filepath.Join(dest, mountRPCPrefixFile)
+	require.NoError(t, os.WriteFile(destination, []byte("previous contents"), 0o600))
+	counted := &countedMountStream{Tunnel_StreamMountClient: stream}
+	err = extract.Extract(NewStreamReader(counted), dest)
 	require.Error(t, err, "an archive that stopped after earlier payload must not look complete")
 	require.ErrorContains(t, err, "z-unreadable")
-	info, statErr := os.Stat(filepath.Join(dest, mountRPCPrefixFile))
-	require.NoError(t, statErr)
-	require.Positive(t, info.Size(), "earlier payload must actually reach the receiver")
+	require.Greater(
+		t,
+		counted.bytes,
+		3*512,
+		"earlier payload must actually reach the receiver",
+	)
+	// #nosec G304 -- destination is a test-owned workspace file.
+	previous, readErr := os.ReadFile(destination)
+	require.NoError(t, readErr)
+	require.Equal(
+		t,
+		"previous contents",
+		string(previous),
+		"failed file transfers must preserve the old destination",
+	)
 }
 
 func TestStreamMountRPC_CancellationCannotExtractTruncatedArchive(t *testing.T) {

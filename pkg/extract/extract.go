@@ -51,10 +51,18 @@ func Extract(origReader io.Reader, destFolder string, options ...Option) error {
 	if closer != nil {
 		defer func() { _ = closer.Close() }()
 	}
+	if err := os.MkdirAll(destFolder, dirMode(extractOptions)); err != nil {
+		return err
+	}
+	root, err := os.OpenRoot(destFolder)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = root.Close() }()
 
 	tarReader := tar.NewReader(reader)
 	for {
-		shouldContinue, err := extractNext(tarReader, destFolder, extractOptions)
+		shouldContinue, err := extractNext(tarReader, destFolder, extractOptions, root)
 		if err != nil {
 			return fmt.Errorf("decompress: %w", err)
 		} else if !shouldContinue {
@@ -112,10 +120,12 @@ func resolveRelativePath(header *tar.Header, opts *Options) string {
 type entryTarget struct {
 	outFileName string
 	destFolder  string
+	name        string
+	root        *os.Root
 }
 
 func extractNext(
-	tarReader *tar.Reader, destFolder string, options *Options,
+	tarReader *tar.Reader, destFolder string, options *Options, root *os.Root,
 ) (bool, error) {
 	header, err := tarReader.Next()
 	if err != nil {
@@ -126,13 +136,21 @@ func extractNext(
 	}
 
 	rel := resolveRelativePath(header, options)
-	target := entryTarget{outFileName: filepath.Join(destFolder, rel), destFolder: destFolder}
+	target := entryTarget{
+		outFileName: filepath.Join(destFolder, rel),
+		destFolder:  destFolder,
+		root:        root,
+	}
 
 	if !withinDir(target.outFileName, destFolder) {
 		return false, fmt.Errorf(
 			"path traversal detected: %s resolves outside destination",
 			header.Name,
 		)
+	}
+	target.name, err = filepath.Rel(destFolder, target.outFileName)
+	if err != nil {
+		return false, err
 	}
 
 	switch header.Typeflag {
@@ -184,7 +202,7 @@ func resolveLinkTarget(header *tar.Header, target entryTarget, options *Options)
 func extractEntry(
 	tarReader *tar.Reader, header *tar.Header, target entryTarget, options *Options,
 ) error {
-	if err := os.MkdirAll(filepath.Dir(target.outFileName), dirMode(options)); err != nil {
+	if err := target.root.MkdirAll(filepath.Dir(target.name), dirMode(options)); err != nil {
 		return err
 	}
 
@@ -192,7 +210,7 @@ func extractEntry(
 		return err
 	}
 
-	return applyOwnership(target.outFileName, header, options)
+	return applyOwnership(target, header, options)
 }
 
 // createEntry materializes one tar entry on disk according to its type.
@@ -201,13 +219,13 @@ func createEntry(
 ) error {
 	switch header.Typeflag {
 	case tar.TypeDir:
-		return os.MkdirAll(target.outFileName, dirMode(options))
+		return target.root.MkdirAll(target.name, dirMode(options))
 	case tar.TypeSymlink:
-		return os.Symlink(header.Linkname, target.outFileName)
+		return extractSymlink(header, target)
 	case tar.TypeLink:
-		return os.Link(resolveLinkTarget(header, target, options), target.outFileName)
+		return extractHardLink(header, target, options)
 	default:
-		return extractRegularFile(tarReader, header, target.outFileName, options)
+		return extractRegularFile(tarReader, header, target, options)
 	}
 }
 
@@ -222,17 +240,17 @@ func dirMode(options *Options) os.FileMode {
 // applyOwnership chowns a freshly extracted entry when the options ask for
 // it, preferring explicit UID/GID overrides over the entry's header values.
 func applyOwnership(
-	outFileName string, header *tar.Header, options *Options,
+	target entryTarget, header *tar.Header, options *Options,
 ) error {
 	uid, gid, ok := ownershipFor(header, options)
 	if !ok {
 		return nil
 	}
-	if err := os.Lchown(outFileName, uid, gid); err != nil {
+	if err := target.root.Lchown(target.name, uid, gid); err != nil {
 		if os.Geteuid() != 0 && errors.Is(err, os.ErrPermission) {
 			return nil
 		}
-		return fmt.Errorf("chown %s: %w", outFileName, err)
+		return fmt.Errorf("chown %s: %w", target.outFileName, err)
 	}
 	return nil
 }
@@ -255,39 +273,40 @@ func ownershipFor(header *tar.Header, options *Options) (int, int, bool) {
 func extractRegularFile(
 	tarReader *tar.Reader,
 	header *tar.Header,
-	outFileName string,
+	target entryTarget,
 	options *Options,
 ) error {
 	filePerm := os.FileMode(0o644)
 	if options.Perm != nil {
 		filePerm = *options.Perm
 	}
-	outFile, err := openFileWithRetry(outFileName, filePerm)
+	tempName := temporaryEntryName(target.name)
+	defer func() { _ = target.root.Remove(tempName) }()
+	outFile, err := openFileWithRetry(target.root, tempName, filePerm)
 	if err != nil {
 		return err
 	}
 	defer func() { _ = outFile.Close() }()
 
 	if _, err := io.Copy(outFile, tarReader); err != nil {
-		return fmt.Errorf("io copy tar reader %s: %w", outFileName, err)
+		return fmt.Errorf("io copy tar reader %s: %w", target.outFileName, err)
+	}
+	if options.Perm == nil {
+		_ = outFile.Chmod(header.FileInfo().Mode() | 0o600)
 	}
 	if err := outFile.Close(); err != nil {
-		return fmt.Errorf("out file close %s: %w", outFileName, err)
+		return fmt.Errorf("out file close %s: %w", target.outFileName, err)
 	}
-
-	if options.Perm == nil {
-		_ = os.Chmod(outFileName, header.FileInfo().Mode()|0o600)
-	}
-	_ = os.Chtimes(outFileName, time.Now(), header.FileInfo().ModTime())
-	return nil
+	_ = target.root.Chtimes(tempName, time.Now(), header.FileInfo().ModTime())
+	return replaceEntry(target.root, tempName, target.name)
 }
 
-func openFileWithRetry(name string, perm os.FileMode) (*os.File, error) {
-	flags := os.O_RDWR | os.O_CREATE | os.O_TRUNC
-	f, err := os.OpenFile(filepath.Clean(name), flags, perm)
+func openFileWithRetry(root *os.Root, name string, perm os.FileMode) (*os.File, error) {
+	flags := os.O_RDWR | os.O_CREATE | os.O_EXCL
+	f, err := root.OpenFile(name, flags, perm)
 	if err != nil {
 		time.Sleep(time.Second * 5)
-		f, err = os.OpenFile(filepath.Clean(name), flags, perm)
+		f, err = root.OpenFile(name, flags, perm)
 		if err != nil {
 			return nil, fmt.Errorf("create %s: %w", name, err)
 		}
