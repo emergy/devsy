@@ -53,3 +53,11 @@ func DefaultAgentDownloadURL() string {
 	}
 	return AgentDownloadBaseURL + version.GetVersion()
 }
+
+// SSHHost scopes a workspace name or alias to its Devsy context.
+func SSHHost(workspace, contextName string) string {
+	if contextName == "" {
+		return workspace + SSHHostSuffix
+	}
+	return workspace + "." + contextName + SSHHostSuffix
+}

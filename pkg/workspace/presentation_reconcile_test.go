@@ -24,7 +24,7 @@ func (s *PresentationTestSuite) configureCommittedBlock() {
 		Workspace:     presentationWorkspaceAPI,
 		User:          presentationUser,
 		Owner:         s.sshOwner(presentationWorkspaceAPI),
-		PreferredHost: reconcileCommittedAlias + ".devsy",
+		PreferredHost: reconcileCommittedAlias + ".default.devsy",
 	}))
 }
 
@@ -32,8 +32,8 @@ func (s *PresentationTestSuite) crashAfterBlockRewrite() {
 	_, err := ssh.ReplaceHostAliasesForOwner(
 		ssh.AliasReplacement{
 			ConfigPath:    s.sshConfigPath(),
-			CanonicalHost: presentationWorkspaceAPI + ".devsy",
-			PreferredHost: reconcileCrashedAlias + ".devsy",
+			CanonicalHost: presentationWorkspaceAPI + ".default.devsy",
+			PreferredHost: reconcileCrashedAlias + ".default.devsy",
 		},
 		s.sshOwner(presentationWorkspaceAPI),
 		nil,
@@ -41,7 +41,7 @@ func (s *PresentationTestSuite) crashAfterBlockRewrite() {
 	s.Require().NoError(err)
 
 	content := s.readSSHConfig()
-	s.Contains(content, "Host "+reconcileCrashedAlias+".devsy api.devsy")
+	s.Contains(content, "Host "+reconcileCrashedAlias+".default.devsy api.default.devsy")
 	s.Equal(reconcileCommittedAlias, s.load(presentationWorkspaceAPI).SSHHostAlias)
 }
 
@@ -67,9 +67,9 @@ func (s *PresentationTestSuite) TestCrashedAliasRewriteConvergesOnNextConfigure(
 	}))
 
 	content := s.readSSHConfig()
-	s.Contains(content, "Host "+reconcileCommittedAlias+".devsy api.devsy")
+	s.Contains(content, "Host "+reconcileCommittedAlias+".default.devsy api.default.devsy")
 	s.NotContains(content, reconcileCrashedAlias)
-	s.Equal(1, strings.Count(content, ssh.MarkerStartPrefix+"api.devsy"))
+	s.Equal(1, strings.Count(content, ssh.MarkerStartPrefix+"api.default.devsy"))
 }
 
 func (s *PresentationTestSuite) TestCrashedAliasRewriteConvergesOnNextAliasEdit() {
@@ -83,14 +83,14 @@ func (s *PresentationTestSuite) TestCrashedAliasRewriteConvergesOnNextAliasEdit(
 	s.True(result.SSHEntryUpdated)
 
 	content := s.readSSHConfig()
-	s.Contains(content, "Host "+reconcileNextAlias+".devsy api.devsy")
+	s.Contains(content, "Host "+reconcileNextAlias+".default.devsy api.default.devsy")
 	s.NotContains(content, reconcileCrashedAlias)
 	s.Equal(reconcileNextAlias, s.load(presentationWorkspaceAPI).SSHHostAlias)
 }
 
 func (s *PresentationTestSuite) TestAliasEditNeverRewritesForeignOwnerBlock() {
 	s.saveWorkspace(presentationWorkspaceAPI, nil)
-	foreign, err := ssh.NewOwner(presentationContext, "uid-recreated")
+	foreign, err := ssh.NewOwner("foreign-context", presentationWorkspaceAPI, "uid-recreated")
 	s.Require().NoError(err)
 	s.Require().NoError(ssh.ConfigureSSHConfig(ssh.SSHConfigParams{
 		SSHConfigPath: s.sshConfigPath(),

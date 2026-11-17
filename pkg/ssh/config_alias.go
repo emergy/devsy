@@ -29,7 +29,7 @@ func ReplaceHostAliasesForOwner(
 	commit func() error,
 ) (bool, error) {
 	policy, err := newResolvedBlockPolicy(
-		owner, workspaceIDFromHost(r.CanonicalHost), "",
+		owner, workspaceIDFromHost(r.CanonicalHost, owner.Context), "",
 	)
 	if err != nil {
 		return false, err
@@ -176,14 +176,30 @@ func rewriteClosedBlock(
 	if err != nil {
 		return false, err
 	}
-	_, owned := blockOwnerHash(block)
 	idx := firstHostLine(block, 0, len(block)-1)
 	applied := applyHostLine(block, idx, r.CanonicalHost, r.PreferredHost)
-	if applied && policy != nil && !owned {
-		block[0] = stampOwnerLine(block[0], policy.owner.Line())
+	if applied && policy != nil {
+		updateOwnerLine(block, policy.owner.Line())
 	}
-
 	return applied, nil
+}
+
+func updateOwnerLine(block []string, ownerLine string) {
+	if _, owned := blockOwnerHash(block); !owned {
+		block[0] = stampOwnerLine(block[0], ownerLine)
+		return
+	}
+	for i, line := range block {
+		if !strings.HasPrefix(strings.TrimSpace(line), OwnerLinePrefix) {
+			continue
+		}
+		ending := ""
+		if strings.HasSuffix(line, "\r") {
+			ending = "\r"
+		}
+		block[i] = ownerLine + ending
+		return
+	}
 }
 
 func stampOwnerLine(startLine, ownerLine string) string {

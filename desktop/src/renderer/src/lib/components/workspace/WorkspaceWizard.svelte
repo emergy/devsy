@@ -83,7 +83,7 @@ import {
 } from "$lib/utils/workspaceLabel.js"
 import {
   normalizeDisplayLabel,
-  SSH_HOST_SUFFIX,
+  sshHost,
   validateDisplayLabel,
   validateSshAlias,
 } from "$shared/workspace-presentation.js"
@@ -407,11 +407,17 @@ let resolvedId = $derived(
   workspaceName || deriveWorkspaceNameFromSource(assembled.source),
 )
 
+let sshSuffix = $derived(sshHost("", $activeContext || "default"))
+
 let resolvedIdInvalid = $derived(!isValidWorkspaceId(resolvedId))
 
 let nameConflict = $derived(
   resolvedId !== "" &&
-    $workspaces.some((ws) => ws.id.toLowerCase() === resolvedId.toLowerCase()),
+    $workspaces.some(
+      (ws) =>
+        (ws.context ?? "default") === ($activeContext || "default") &&
+        ws.id.toLowerCase() === resolvedId.toLowerCase(),
+    ),
 )
 
 let displayLabelValue = $derived(
@@ -438,17 +444,32 @@ let labelError = $derived(
 let aliasError = $derived(sshAliasTouched ? validateSshAlias(sshAlias) : null)
 let labelConflict = $derived(
   !labelError && launchLabel
-    ? findLabelConflict(launchLabel, $workspaces, resolvedId)
+    ? findLabelConflict(
+        launchLabel,
+        $workspaces,
+        resolvedId,
+        $activeContext || "default",
+      )
     : undefined,
 )
 let aliasConflict = $derived(
   !aliasError && launchAlias
-    ? findAliasConflict(launchAlias, $workspaces, resolvedId)
+    ? findAliasConflict(
+        launchAlias,
+        $workspaces,
+        resolvedId,
+        $activeContext || "default",
+      )
     : undefined,
 )
 let idHostConflict = $derived(
   resolvedId !== "" && !resolvedIdInvalid
-    ? findAliasConflict(resolvedId, $workspaces, resolvedId)
+    ? findAliasConflict(
+        resolvedId,
+        $workspaces,
+        resolvedId,
+        $activeContext || "default",
+      )
     : undefined,
 )
 let presentationInvalid = $derived(
@@ -1425,12 +1446,12 @@ function selectTemplate(t: { name: string; source: string }) {
                 value={sshAliasValue}
                 oninput={(e) => { sshAlias = e.currentTarget.value; sshAliasTouched = true }}
               />
-              <span class="font-mono text-sm text-muted-foreground">{SSH_HOST_SUFFIX}</span>
+              <span class="font-mono text-sm text-muted-foreground">{sshSuffix}</span>
             </div>
-            <p id="workspace-ssh-alias-help" class="text-xs text-muted-foreground">Preferred SSH host. The workspace stays reachable as {resolvedId}{SSH_HOST_SUFFIX}.</p>
+            <p id="workspace-ssh-alias-help" class="text-xs text-muted-foreground">Preferred SSH host. The workspace stays reachable as {resolvedId}{sshSuffix}.</p>
             {#if aliasError || aliasConflict}
               <p id="workspace-ssh-alias-error" class="text-xs font-medium text-destructive" role="alert">
-                {aliasError ?? `SSH host ${launchAlias}${SSH_HOST_SUFFIX} is already used by workspace "${aliasConflict?.id}".`}
+                {aliasError ?? `SSH host ${launchAlias}${sshSuffix} is already used by workspace "${aliasConflict?.id}".`}
               </p>
             {/if}
           </div>
@@ -1470,7 +1491,7 @@ function selectTemplate(t: { name: string; source: string }) {
             <Alert.Root>
               <TriangleAlert class="h-4 w-4 text-amber-600" />
               <Alert.Description class="text-amber-700 dark:text-amber-400">
-                <span id="workspace-name-host-conflict">SSH host {resolvedId}{SSH_HOST_SUFFIX} is already used by workspace "{idHostConflict.id}". Choose a different workspace ID.</span>
+                <span id="workspace-name-host-conflict">SSH host {resolvedId}{sshSuffix} is already used by workspace "{idHostConflict.id}". Choose a different workspace ID.</span>
               </Alert.Description>
             </Alert.Root>
           {/if}
@@ -1545,7 +1566,7 @@ function selectTemplate(t: { name: string; source: string }) {
             {#if launchAlias}
               <div class="grid grid-cols-[minmax(0,8rem)_minmax(0,1fr)] items-start gap-3">
                 <dt class="text-muted-foreground">SSH host</dt>
-                <dd class="text-left font-medium font-mono [overflow-wrap:anywhere]">{launchAlias}{SSH_HOST_SUFFIX}</dd>
+                <dd class="text-left font-medium font-mono [overflow-wrap:anywhere]">{launchAlias}{sshSuffix}</dd>
               </div>
             {/if}
             <div class="grid grid-cols-[minmax(0,8rem)_minmax(0,1fr)] items-start gap-3">

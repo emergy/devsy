@@ -88,6 +88,9 @@ const (
 	// EnvWorkspaceID is the current workspace identifier.
 	EnvWorkspaceID = "DEVSY_WORKSPACE_ID"
 
+	// EnvWorkspaceContext identifies the context used by the local SSH configuration.
+	EnvWorkspaceContext = "DEVSY_WORKSPACE_CONTEXT"
+
 	// EnvWorkspaceUID is the current workspace unique identifier.
 	EnvWorkspaceUID = "DEVSY_WORKSPACE_UID"
 

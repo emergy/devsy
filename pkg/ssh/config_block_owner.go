@@ -16,14 +16,17 @@ import (
 const (
 	OwnerLinePrefix = "# Devsy Owner "
 
-	ownerHashDomain = "devsy-ssh-block-owner-v1"
-	ownerHashLength = 32
+	ownerHashDomain       = "devsy-ssh-block-owner-v2"
+	legacyOwnerHashDomain = "devsy-ssh-block-owner-v1"
+	ownerVersion          = "v2 "
+	ownerHashLength       = 32
 )
 
 type Owner struct {
-	Home    string
-	Context string
-	UID     string
+	Home      string
+	Context   string
+	Workspace string
+	UID       string // Used only to recognize ownership records written before v2.
 }
 
 type BlockOwnershipError struct {
@@ -39,26 +42,30 @@ func (e *BlockOwnershipError) Error() string {
 	)
 }
 
-func NewOwner(contextName, uid string) (Owner, error) {
+func NewOwner(contextName, workspace, uid string) (Owner, error) {
 	home, err := config.DefaultPathManager().ConfigDir()
 	if err != nil {
 		return Owner{}, fmt.Errorf("resolve devsy home: %w", err)
 	}
 
-	return Owner{Home: home, Context: contextName, UID: uid}, nil
+	return Owner{Home: home, Context: contextName, Workspace: workspace, UID: uid}, nil
 }
 
 func (o Owner) Hash() string {
+	return o.hash(ownerHashDomain, o.Workspace)
+}
+
+func (o Owner) Line() string {
+	return OwnerLinePrefix + ownerVersion + o.Hash()
+}
+
+func (o Owner) hash(domain, identity string) string {
 	sum := sha256.New()
-	for _, part := range []string{ownerHashDomain, cleanOwnerHome(o.Home), o.Context, o.UID} {
+	for _, part := range []string{domain, cleanOwnerHome(o.Home), o.Context, identity} {
 		_, _ = fmt.Fprintf(sum, "%d:%s;", len(part), part)
 	}
 
 	return hex.EncodeToString(sum.Sum(nil))[:ownerHashLength]
-}
-
-func (o Owner) Line() string {
-	return OwnerLinePrefix + o.Hash()
 }
 
 func cleanOwnerHome(home string) string {
@@ -69,12 +76,15 @@ func cleanOwnerHome(home string) string {
 	return filepath.Clean(home)
 }
 
-func resolveOwner(owner Owner, fallbackContext string) (Owner, error) {
+func resolveOwner(owner Owner, fallbackContext, workspace string) (Owner, error) {
+	if owner.Workspace == "" {
+		owner.Workspace = workspace
+	}
 	if owner.Context == "" {
 		owner.Context = fallbackContext
 	}
 	if owner.Home == "" {
-		defaults, err := NewOwner(owner.Context, owner.UID)
+		defaults, err := NewOwner(owner.Context, owner.Workspace, owner.UID)
 		if err != nil {
 			return Owner{}, err
 		}
@@ -93,20 +103,26 @@ type blockPolicy struct {
 }
 
 func newBlockPolicy(owner Owner, workspaceID, explicitHome string) *blockPolicy {
+	if owner.Workspace == "" {
+		owner.Workspace = workspaceID
+	}
 	policy := &blockPolicy{
 		owner:       owner,
-		hash:        owner.Hash(),
-		workspaceID: workspaceID,
+		hash:        ownerVersion + owner.Hash(),
+		workspaceID: owner.Workspace,
 	}
 	if explicitHome == "" && os.Getenv(config.EnvHome) == "" {
-		policy.impliedHome = cleanOwnerHome(owner.Home)
+		home, err := config.DefaultPathManager().ConfigDir()
+		if err == nil && cleanOwnerHome(home) == cleanOwnerHome(owner.Home) {
+			policy.impliedHome = cleanOwnerHome(home)
+		}
 	}
 
 	return policy
 }
 
 func newResolvedBlockPolicy(owner Owner, workspaceID, explicitHome string) (*blockPolicy, error) {
-	resolved, err := resolveOwner(owner, "")
+	resolved, err := resolveOwner(owner, "", workspaceID)
 	if err != nil {
 		return nil, err
 	}
@@ -121,7 +137,7 @@ func (p *blockPolicy) claim(file, host string, block []string) error {
 
 	recorded, hasOwner := blockOwnerHash(block)
 	if hasOwner {
-		if recorded == p.hash {
+		if recorded == p.hash || p.legacyOwnerEvidence(recorded, block) {
 			return nil
 		}
 
@@ -129,8 +145,8 @@ func (p *blockPolicy) claim(file, host string, block []string) error {
 			Host: host,
 			File: file,
 			Reason: fmt.Sprintf(
-				"belongs to a different devsy owner (%s), not home %q context %q workspace uid %q",
-				recorded, p.owner.Home, p.owner.Context, p.owner.UID,
+				"belongs to a different devsy owner (%s), not home %q context %q workspace %q",
+				recorded, p.owner.Home, p.owner.Context, p.owner.Workspace,
 			),
 		}
 	}
@@ -148,6 +164,40 @@ func (p *blockPolicy) claim(file, host string, block []string) error {
 			p.owner.Home, p.owner.Context, p.workspaceID,
 		),
 	}
+}
+
+// Legacy hashes do not encode their version. A changed UID can be migrated only
+// when the proxy command identifies the same home, context, and workspace.
+func (p *blockPolicy) legacyOwnerEvidence(recorded string, block []string) bool {
+	if len(recorded) != ownerHashLength {
+		return false
+	}
+	if _, err := hex.DecodeString(recorded); err != nil {
+		return false
+	}
+	if p.owner.UID != "" && recorded == p.owner.hash(legacyOwnerHashDomain, p.owner.UID) {
+		return true
+	}
+	for _, line := range block {
+		if strings.EqualFold(sshConfigKeyword(line), "proxycommand") {
+			return p.proxyEvidence(configArguments(line))
+		}
+	}
+	return false
+}
+
+// Unmarked tunnel blocks have no context evidence and must stay untouched
+// when retiring an unscoped host from a shared SSH configuration.
+func (p *blockPolicy) ownsLegacy(file, host string, block []string) bool {
+	if _, marked := blockOwnerHash(block); marked {
+		return p.owns(file, host, block)
+	}
+	for _, line := range block {
+		if strings.EqualFold(sshConfigKeyword(line), "proxycommand") {
+			return p.proxyEvidence(configArguments(line))
+		}
+	}
+	return false
 }
 
 func (p *blockPolicy) owns(file, host string, block []string) bool {
@@ -262,6 +312,6 @@ func flagValue(args []string, flag string) (string, bool) {
 	return args[idx+1], true
 }
 
-func workspaceIDFromHost(host string) string {
-	return strings.TrimSuffix(host, config.SSHHostSuffix)
+func workspaceIDFromHost(host, contextName string) string {
+	return strings.TrimSuffix(host, config.SSHHost("", contextName))
 }

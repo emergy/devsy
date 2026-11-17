@@ -215,7 +215,7 @@ func Rename(ctx context.Context, opts RenameOptions) error {
 
 	updateWorkspaceResult(opts.DevsyConfig, opts.OldName, opts.NewName)
 
-	owner, ownerErr := devssh.NewOwner(wsConfig.Context, wsConfig.UID)
+	owner, ownerErr := devssh.NewOwner(wsConfig.Context, opts.OldName, wsConfig.UID)
 	if ownerErr == nil {
 		_ = devssh.RemoveFromConfigForOwner(
 			owner,

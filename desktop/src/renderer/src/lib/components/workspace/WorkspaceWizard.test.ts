@@ -584,6 +584,22 @@ describe("WorkspaceWizard", () => {
       unmount()
     })
 
+    it("allows the same project and alias in another context", async () => {
+      workspaces.set([
+        { id: "python", context: "k3s", sshHostAlias: "pybox" } as never,
+      ])
+      const { unmount } = await reviewStep()
+      await fireEvent.input(field("workspace-ssh-alias"), {
+        target: { value: "pybox" },
+      })
+      await flushAsync()
+      expect(document.querySelector("#workspace-name-host-conflict")).toBeNull()
+      expect(document.querySelector("#workspace-ssh-alias-error")).toBeNull()
+      expect(getLaunchButton().disabled).toBe(false)
+      expect(document.body.textContent).toContain(".default.devsy")
+      unmount()
+    })
+
     it("shows label conflicts before launch and blocks Launch", async () => {
       workspaces.set([{ id: "other", displayName: "Taken" } as never])
       const { unmount } = await reviewStep()
@@ -650,7 +666,7 @@ describe("WorkspaceWizard", () => {
 
     it("blocks Launch when the resolved ID is another workspace's preferred host", async () => {
       workspaces.set([
-        { id: "other", preferredSSHHost: "python.devsy" } as never,
+        { id: "other", preferredSSHHost: "python.default.devsy" } as never,
       ])
       const { unmount } = await reviewStep()
       expect(

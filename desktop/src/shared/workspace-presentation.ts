@@ -2,6 +2,10 @@ export const SSH_HOST_SUFFIX = ".devsy"
 export const DISPLAY_LABEL_MAX_LENGTH = 120
 export const SSH_ALIAS_MAX_LENGTH = 48
 
+export function sshHost(name: string, context?: string): string {
+  return `${name}${context ? `.${context}` : ""}${SSH_HOST_SUFFIX}`
+}
+
 export type WorkspacePresentationField =
   | "displayName"
   | "sshHostAlias"

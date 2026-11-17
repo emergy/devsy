@@ -28,7 +28,7 @@ func TestGetUser_ReturnsRootWhenConfigMissing(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
 
-	user, err := GetUser("myws", "", "")
+	user, err := GetUser("myws", "", "", "")
 	require.NoError(t, err)
 	assert.Equal(t, "root", user)
 }
@@ -39,7 +39,7 @@ func TestGetUser_ReturnsConfiguredUser(t *testing.T) {
 	configPath := filepath.Join(home, ".ssh", "config")
 	writeUserConfig(t, configPath, "myws", "vscode")
 
-	user, err := GetUser("myws", configPath, "")
+	user, err := GetUser("myws", "", configPath, "")
 	require.NoError(t, err)
 	assert.Equal(t, "vscode", user)
 }
@@ -50,7 +50,7 @@ func TestGetUser_ReturnsRootWhenNoUserDirective(t *testing.T) {
 	configPath := filepath.Join(home, ".ssh", "config")
 	writeUserConfig(t, configPath, "myws", "")
 
-	user, err := GetUser("myws", configPath, "")
+	user, err := GetUser("myws", "", configPath, "")
 	require.NoError(t, err)
 	assert.Equal(t, "root", user)
 }
@@ -62,7 +62,7 @@ func TestGetUser_ReturnsRootWhenHostSectionAbsent(t *testing.T) {
 	// Config has a section for a different workspace only.
 	writeUserConfig(t, configPath, "otherws", "vscode")
 
-	user, err := GetUser("myws", configPath, "")
+	user, err := GetUser("myws", "", configPath, "")
 	require.NoError(t, err)
 	assert.Equal(t, "root", user)
 }
@@ -77,7 +77,7 @@ func TestGetUser_IncludePathTakesPrecedence(t *testing.T) {
 	writeUserConfig(t, configPath, "myws", "from-main")
 	writeUserConfig(t, includePath, "myws", "from-include")
 
-	user, err := GetUser("myws", configPath, includePath)
+	user, err := GetUser("myws", "", configPath, includePath)
 	require.NoError(t, err)
 	assert.Equal(t, "from-include", user)
 }
@@ -88,7 +88,7 @@ func TestGetUser_ResolvesEmptyPathToDefault(t *testing.T) {
 	configPath := filepath.Join(home, ".ssh", "config")
 	writeUserConfig(t, configPath, "myws", "vscode")
 
-	user, err := GetUser("myws", "", "")
+	user, err := GetUser("myws", "", "", "")
 	require.NoError(t, err)
 	assert.Equal(t, "vscode", user)
 }
@@ -104,7 +104,7 @@ func TestGetUser_UnquotesQuotedUser(t *testing.T) {
 	require.NoError(t, os.MkdirAll(filepath.Dir(configPath), 0o700))
 	require.NoError(t, os.WriteFile(configPath, []byte(section), 0o600))
 
-	user, err := GetUser("myws", configPath, "")
+	user, err := GetUser("myws", "", configPath, "")
 	require.NoError(t, err)
 	assert.Equal(t, "custom-user", user)
 }

@@ -1502,7 +1502,7 @@ func removeSSHOwner(params DeleteWorkspaceFolderParams) (ssh.Owner, error) {
 		uid = ws.UID
 	}
 
-	return ssh.NewOwner(params.Context, uid)
+	return ssh.NewOwner(params.Context, params.WorkspaceID, uid)
 }
 
 func removeWorkspaceDir(context, workspaceID string) error {

@@ -102,7 +102,7 @@ func TestCheckNewWorkspaceIDRejectsExistingAlias(t *testing.T) {
 
 	err := cmd.checkNewWorkspaceID(cfg, testBackendAlias, false)
 	require.Error(t, err)
-	assert.Contains(t, err.Error(), "backend.devsy")
+	assert.Contains(t, err.Error(), "backend.default.devsy")
 	assert.Contains(t, err.Error(), `"web"`)
 
 	require.NoError(t, cmd.checkNewWorkspaceID(cfg, testBackendAlias, true))
@@ -115,7 +115,7 @@ func TestValidateTargetChecksNewIDWithoutPresentationFlags(t *testing.T) {
 	cfg := &config.Config{DefaultContext: defaultValue}
 	sshConfig := filepath.Join(t.TempDir(), "config")
 	require.NoError(t, os.WriteFile(
-		sshConfig, []byte("Host taken.devsy\n  HostName example.com\n"), 0o600,
+		sshConfig, []byte("Host taken.default.devsy\n  HostName example.com\n"), 0o600,
 	))
 
 	cmd := &UpCmd{}
@@ -123,7 +123,7 @@ func TestValidateTargetChecksNewIDWithoutPresentationFlags(t *testing.T) {
 
 	err := cmd.validateTarget(cfg, "taken", false)
 	require.Error(t, err)
-	assert.Contains(t, err.Error(), "taken.devsy")
+	assert.Contains(t, err.Error(), "taken.default.devsy")
 	require.NoError(t, cmd.validateTarget(cfg, "taken", true))
 }
 
@@ -132,14 +132,14 @@ func TestCheckPresentationUsesSSHConfigPath(t *testing.T) {
 	cfg := &config.Config{DefaultContext: defaultValue}
 	sshConfig := filepath.Join(t.TempDir(), "config")
 	require.NoError(t, os.WriteFile(
-		sshConfig, []byte("Host taken.devsy\n  HostName example.com\n"), 0o600,
+		sshConfig, []byte("Host taken.default.devsy\n  HostName example.com\n"), 0o600,
 	))
 
 	cmd := &UpCmd{SSHHostAlias: "taken"}
 	cmd.SSHConfigPath = sshConfig
 	err := cmd.checkPresentation(cfg, testFreshID, false)
 	require.Error(t, err)
-	assert.Contains(t, err.Error(), "taken.devsy")
+	assert.Contains(t, err.Error(), "taken.default.devsy")
 
 	cmd.SSHConfigPath = filepath.Join(t.TempDir(), "other-config")
 	require.NoError(t, cmd.checkPresentation(cfg, testFreshID, false))
@@ -161,15 +161,15 @@ func TestSSHPresentationUsesCommittedAlias(t *testing.T) {
 
 	inMemory := &provider.Workspace{ID: testWorkspaceAPI, UID: testAPIUID, Context: defaultValue}
 	client := presentationClient{ws: inMemory}
-	assert.Equal(t, "api.devsy", sshPresentation(client))
+	assert.Equal(t, "api.default.devsy", sshPresentation(client))
 
 	committed := *stored
 	committed.SSHHostAlias = testShortAlias
 	require.NoError(t, provider.SaveWorkspacePresentation(&committed))
-	assert.Equal(t, "short.devsy", sshPresentation(client))
+	assert.Equal(t, "short.default.devsy", sshPresentation(client))
 
 	recreated := &provider.Workspace{ID: testWorkspaceAPI, UID: "other-uid", Context: defaultValue}
-	assert.Equal(t, "api.devsy", sshPresentation(presentationClient{ws: recreated}))
+	assert.Equal(t, "api.default.devsy", sshPresentation(presentationClient{ws: recreated}))
 }
 
 func TestSSHPresentationNilWorkspace(t *testing.T) {
@@ -199,7 +199,7 @@ func TestConfigureSSHWritesCommittedAliasNotStaleOne(t *testing.T) {
 
 	data, err := os.ReadFile(filepath.Clean(sshConfig))
 	require.NoError(t, err)
-	assert.Contains(t, string(data), "Host short.devsy api.devsy")
+	assert.Contains(t, string(data), "Host short.default.devsy api.default.devsy")
 }
 
 func TestValidateResolvedIDRejectsDerivedIDMatchingAlias(t *testing.T) {
@@ -217,13 +217,13 @@ func TestValidateResolvedIDRejectsDerivedIDMatchingAlias(t *testing.T) {
 	derived := &provider.Workspace{ID: "derived", UID: "uid-new", Context: defaultValue}
 	err := cmd.validateResolvedID(cfg, presentationClient{ws: derived})
 	require.Error(t, err)
-	assert.Contains(t, err.Error(), "derived.devsy")
+	assert.Contains(t, err.Error(), "derived.default.devsy")
 
 	free := &provider.Workspace{ID: "free", UID: "uid-free", Context: defaultValue}
 	require.NoError(t, cmd.validateResolvedID(cfg, presentationClient{ws: free}))
 }
 
-func TestConfigureSSHRejectsAliasHeldByOtherContext(t *testing.T) {
+func TestConfigureSSHAllowsAliasHeldByOtherContext(t *testing.T) {
 	setupUpTestHome(t)
 	stored := &provider.Workspace{ID: testWorkspaceAPI, UID: testAPIUID, Context: defaultValue}
 	require.NoError(t, provider.SaveWorkspaceConfig(stored))
@@ -243,10 +243,10 @@ func TestConfigureSSHRejectsAliasHeldByOtherContext(t *testing.T) {
 		providerPresentationClient{presentationClient{ws: &own}},
 		configureSSHParams{sshConfigPath: sshConfig, user: "dev"},
 	)
-	require.Error(t, err)
-	assert.Contains(t, err.Error(), "short.devsy")
-	assert.Contains(t, err.Error(), "other")
-	assert.NoFileExists(t, sshConfig)
+	require.NoError(t, err)
+	data, err := os.ReadFile(filepath.Clean(sshConfig))
+	require.NoError(t, err)
+	assert.Contains(t, string(data), "Host short.default.devsy api.default.devsy")
 }
 
 func detachTestConfig() *config.Config {

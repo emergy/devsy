@@ -3,6 +3,7 @@ package clientimplementation
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/devsy-org/devsy/pkg/provider"
@@ -14,7 +15,7 @@ import (
 const (
 	sshDeleteWorkspaceID = "sshdel"
 	sshDeleteUID         = "uid-sshdel"
-	sshDeleteHost        = sshDeleteWorkspaceID + ".devsy"
+	sshDeleteHost        = sshDeleteWorkspaceID + "." + testLocksContext + ".devsy"
 )
 
 func prepareSSHDeleteFixture(t *testing.T) string {
@@ -41,7 +42,7 @@ func saveSSHDeleteWorkspace(t *testing.T) {
 func configureSSHDeleteBlock(t *testing.T, cfgPath, uid string) {
 	t.Helper()
 
-	owner, err := ssh.NewOwner(testLocksContext, uid)
+	owner, err := ssh.NewOwner(testLocksContext, sshDeleteWorkspaceID, uid)
 	require.NoError(t, err)
 	require.NoError(t, os.MkdirAll(filepath.Dir(cfgPath), 0o700))
 	require.NoError(t, ssh.ConfigureSSHConfig(ssh.SSHConfigParams{
@@ -80,6 +81,9 @@ func TestDeleteWorkspaceFolderKeepsForeignOwnedSSHBlock(t *testing.T) {
 	cfgPath := prepareSSHDeleteFixture(t)
 	saveSSHDeleteWorkspace(t)
 	configureSSHDeleteBlock(t, cfgPath, "uid-recreated")
+	data := readSSHDeleteConfig(t, cfgPath)
+	data = strings.Replace(data, "# Devsy Owner v2 ", "# Devsy Owner v99 ", 1)
+	require.NoError(t, os.WriteFile(cfgPath, []byte(data), 0o600))
 	before := readSSHDeleteConfig(t, cfgPath)
 
 	require.NoError(t, DeleteWorkspaceFolder(DeleteWorkspaceFolderParams{

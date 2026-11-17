@@ -26,7 +26,7 @@ import type {
 import {
   foldLabel,
   normalizeDisplayLabel,
-  SSH_HOST_SUFFIX,
+  sshHost,
   validateWorkspacePresentationRequest,
   type WorkspacePresentationFailure,
   type WorkspacePresentationReply,
@@ -538,14 +538,15 @@ function labelConflictFailure(
 function aliasConflictFailure(
   alias: string,
   others: MockWorkspace[],
+  context: string,
 ): WorkspacePresentationFailure | null {
   if (alias === "") return null
-  const host = `${alias}${SSH_HOST_SUFFIX}`.toLowerCase()
+  const host = sshHost(alias, context).toLowerCase()
   const clash = others.find(
     (w) =>
-      `${w.id}${SSH_HOST_SUFFIX}`.toLowerCase() === host ||
+      sshHost(w.id, w.context ?? "default").toLowerCase() === host ||
       (w.sshHostAlias &&
-        `${w.sshHostAlias}${SSH_HOST_SUFFIX}`.toLowerCase() === host),
+        sshHost(w.sshHostAlias, w.context ?? "default").toLowerCase() === host),
   )
   if (!clash) return null
   return {
@@ -579,8 +580,11 @@ function applyPresentation(
   const aliasChanged = alias !== (target.sshHostAlias ?? "")
   target.displayName = label || undefined
   target.sshHostAlias = alias || undefined
-  target.canonicalSSHHost = `${target.id}${SSH_HOST_SUFFIX}`
-  target.preferredSSHHost = `${alias || target.id}${SSH_HOST_SUFFIX}`
+  target.canonicalSSHHost = sshHost(target.id, target.context ?? "default")
+  target.preferredSSHHost = sshHost(
+    alias || target.id,
+    target.context ?? "default",
+  )
   return {
     ok: true,
     result: {
@@ -613,12 +617,14 @@ function mockWorkspaceEdit(
       message: `Workspace ${request.workspaceId} was not found.`,
     })
   }
-  const others = WORKSPACES.filter((w) => w.id !== target.id)
+  const others = WORKSPACES.filter(
+    (w) => w.id !== target.id && (w.context ?? "default") === context,
+  )
   const { label, alias } = nextPresentation(request, target)
   const failure =
     staleFailure(request, target) ??
     labelConflictFailure(label, others) ??
-    aliasConflictFailure(alias, others)
+    aliasConflictFailure(alias, others, context)
   if (failure) return mockFailure(failure)
   return applyPresentation(target, label, alias)
 }

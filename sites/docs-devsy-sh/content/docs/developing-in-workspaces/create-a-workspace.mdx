@@ -7,7 +7,7 @@ A workspace is a containerized development environment with a project's source a
 
 Devsy uses the [devcontainer.json](https://containers.dev/) format, which VS Code dev containers and GitHub Codespaces also use. A project with a `devcontainer.json` needs no extra setup. Without one, Devsy detects the project's language and offers a template.
 
-A workspace keeps its state when you stop and restart it. While it runs, it accepts SSH connections at `WORKSPACE_NAME.devsy`. Devsy opens it in a local IDE if you select one.
+A workspace keeps its state when you stop and restart it. While it runs, it accepts SSH connections at `WORKSPACE_NAME.CONTEXT_NAME.devsy`. Devsy opens it in a local IDE if you select one.
 
 ## Create a workspace
 

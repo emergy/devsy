@@ -56,14 +56,14 @@ func TestPreferredSSHHostCommittedUsesStoredAlias(t *testing.T) {
 	stored := &Workspace{ID: "api", UID: testUIDOne, Context: config.DefaultContext}
 	require.NoError(t, SaveWorkspaceConfig(stored))
 	stale := *stored
-	assert.Equal(t, "api.devsy", stale.PreferredSSHHostCommitted())
+	assert.Equal(t, "api.default.devsy", stale.PreferredSSHHostCommitted())
 
 	stored.SSHHostAlias = testAliasShort
 	require.NoError(t, SaveWorkspacePresentation(stored))
-	assert.Equal(t, "short.devsy", stale.PreferredSSHHostCommitted())
+	assert.Equal(t, "short.default.devsy", stale.PreferredSSHHostCommitted())
 
 	other := Workspace{ID: "api", UID: "uid-2", Context: config.DefaultContext}
-	assert.Equal(t, "api.devsy", other.PreferredSSHHostCommitted())
+	assert.Equal(t, "api.default.devsy", other.PreferredSSHHostCommitted())
 }
 
 func TestSaveWorkspacePresentationDoesNotRecreateDeletedWorkspace(t *testing.T) {

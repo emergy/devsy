@@ -46,7 +46,7 @@ type SSHConfigParams struct {
 }
 
 func ConfigureSSHConfig(params SSHConfigParams) error {
-	owner, err := resolveOwner(params.Owner, params.Context)
+	owner, err := resolveOwner(params.Owner, params.Context, params.Workspace)
 	if err != nil {
 		return err
 	}
@@ -69,7 +69,7 @@ func ConfigureSSHConfig(params SSHConfigParams) error {
 
 	newFile, err := addHost(addHostParams{
 		path:            targetPath,
-		host:            params.Workspace + config.SSHHostSuffix,
+		host:            config.SSHHost(params.Workspace, params.Context),
 		preferredHost:   preferredHost,
 		user:            params.User,
 		context:         params.Context,
@@ -119,6 +119,10 @@ func addHost(params addHostParams) (string, error) {
 	newConfig, err := removeFromConfigOwned(params.path, params.host, params.policy)
 	if err != nil {
 		return "", err
+	}
+
+	if params.policy != nil {
+		newConfig = dropOwnedLegacyBlock(newConfig, params.path, params.workspace, params.policy)
 	}
 
 	// get path to executable
@@ -221,7 +225,7 @@ func newSSHConfigBuilder(host, preferredHost, ownerLine string) *sshConfigBuilde
 }
 
 var preferredHostPattern = regexp.MustCompile(
-	`(?i)^[a-z0-9]([a-z0-9-]*[a-z0-9])?\.devsy$`,
+	`(?i)^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*\.devsy$`,
 )
 
 func hostLine(canonicalHost, preferredHost string) string {
@@ -390,6 +394,7 @@ func addHostSection(config, execPath string, params addHostParams) (string, erro
 
 func GetUser(
 	workspaceID string,
+	contextName string,
 	sshConfigPath string,
 	sshConfigIncludePath string,
 ) (string, error) {
@@ -409,10 +414,12 @@ func GetUser(
 	}
 
 	user := "root"
+	found := false
 	_, err = transformHostSection(
 		targetPath,
-		workspaceID+config.SSHHostSuffix,
+		config.SSHHost(workspaceID, contextName),
 		func(line string) string {
+			found = true
 			splitted := strings.Split(strings.ToLower(strings.TrimSpace(line)), " ")
 			if len(splitted) == 2 && splitted[0] == "user" {
 				user = strings.Trim(splitted[1], "\"")
@@ -425,7 +432,46 @@ func GetUser(
 		return "", err
 	}
 
-	return user, nil
+	if found || contextName == "" {
+		return user, nil
+	}
+	return legacyWorkspaceUser(targetPath, workspaceID, contextName)
+}
+
+func legacyWorkspaceUser(path, workspaceID, contextName string) (string, error) {
+	owner, err := NewOwner(contextName, workspaceID, "")
+	if err != nil {
+		return "", err
+	}
+	policy := newBlockPolicy(owner, workspaceID, "")
+	lines, err := readConfigLines(path)
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return "", err
+	}
+	host := config.SSHHost(workspaceID, "")
+	for i, line := range lines {
+		if !isMarkerLine(line, MarkerStartPrefix+host) {
+			continue
+		}
+		end := managedBlockEnd(lines, i, MarkerEndPrefix+host)
+		block := lines[i : end+1]
+		if policy.ownsLegacy(path, host, block) {
+			return blockUser(block), nil
+		}
+	}
+	return "root", nil
+}
+
+func blockUser(block []string) string {
+	for _, line := range block {
+		if !strings.EqualFold(sshConfigKeyword(line), "user") {
+			continue
+		}
+		if args := configArguments(line); len(args) == 1 {
+			return args[0]
+		}
+	}
+	return "root"
 }
 
 // RemoveFromConfig removes the managed block for workspaceID without checking ownership.
@@ -469,12 +515,42 @@ func removeManagedBlock(
 	}
 	defer unlock()
 
-	newFile, err := removeFromConfigOwned(targetPath, workspaceID+config.SSHHostSuffix, policy)
+	host := config.SSHHost(workspaceID, "")
+	if policy != nil {
+		host = config.SSHHost(workspaceID, policy.owner.Context)
+	}
+	newFile, err := removeFromConfigOwned(targetPath, host, policy)
 	if err != nil {
 		return fmt.Errorf("parse ssh config: %w", err)
 	}
 
+	if policy != nil {
+		newFile = dropOwnedLegacyBlock(newFile, targetPath, workspaceID, policy)
+	}
 	return writeSSHConfig(targetPath, newFile)
+}
+
+// Leave legacy blocks from other contexts or homes untouched. Only a block with
+// matching ownership evidence is retired when its scoped replacement is written.
+func dropOwnedLegacyBlock(content, path, workspace string, policy *blockPolicy) string {
+	host := config.SSHHost(workspace, "")
+	if host == config.SSHHost(workspace, policy.owner.Context) {
+		return content
+	}
+	lines := strings.Split(content, "\n")
+	kept := make([]string, 0, len(lines))
+	for i := 0; i < len(lines); i++ {
+		if isMarkerLine(lines[i], MarkerStartPrefix+host) {
+			end := managedBlockEnd(lines, i, MarkerEndPrefix+host)
+			if isMarkerLine(lines[end], MarkerEndPrefix+host) &&
+				policy.ownsLegacy(path, host, lines[i:end+1]) {
+				i = end
+				continue
+			}
+		}
+		kept = append(kept, lines[i])
+	}
+	return strings.Join(kept, "\n")
 }
 
 func writeSSHConfig(path, content string) error {

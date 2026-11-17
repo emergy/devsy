@@ -38,6 +38,7 @@ func ForwardAgent(ctx context.Context, client client2.BaseWorkspaceClient) error
 
 	remoteUser, err := devssh.GetUser(
 		client.WorkspaceConfig().ID,
+		client.Context(),
 		client.WorkspaceConfig().SSHConfigPath,
 		client.WorkspaceConfig().SSHConfigIncludePath,
 	)

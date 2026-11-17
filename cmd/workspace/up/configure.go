@@ -162,7 +162,7 @@ func sshOwner(client client2.BaseWorkspaceClient) (devssh.Owner, error) {
 		uid = ws.UID
 	}
 
-	return devssh.NewOwner(client.Context(), uid)
+	return devssh.NewOwner(client.Context(), client.Workspace(), uid)
 }
 
 type configureSSHParams struct {

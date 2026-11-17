@@ -60,7 +60,7 @@ func FindHostConflicts(
 // FindHostConflictsForOwner excludes only blocks for the canonical host that owner owns.
 func FindHostConflictsForOwner(query HostConflictQuery) ([]HostConflict, error) {
 	policy, err := newResolvedBlockPolicy(
-		query.Owner, workspaceIDFromHost(query.CanonicalHost), "",
+		query.Owner, workspaceIDFromHost(query.CanonicalHost, query.Owner.Context), "",
 	)
 	if err != nil {
 		return nil, err
