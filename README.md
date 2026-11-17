@@ -159,7 +159,7 @@ Run the same environment locally and remotely.
 </td>
 <td width="50%" valign="top">
 <b>Cross-IDE support</b><br>
-Works with VS Code and JetBrains.
+Works with VS Code, JetBrains, and Neovim with a local terminal UI.
 </td>
 </tr>
 <tr>

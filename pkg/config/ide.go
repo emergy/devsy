@@ -4,6 +4,7 @@ type IDE string
 
 const (
 	IDENone            IDE = "none"
+	IDENvim            IDE = "nvim"
 	IDEVSCode          IDE = "vscode"
 	IDEVSCodeInsiders  IDE = "vscode-insiders"
 	IDEOpenVSCode      IDE = "openvscode"

@@ -54,6 +54,14 @@ Devsy installs the IDE server in the workspace and opens Gateway. Click **Check 
 
 Fleet works only through a manually added SSH connection to `WORKSPACE_NAME.devsy`.
 
+### Neovim Remote UI
+
+Run `devsy workspace up my-workspace --ide nvim` in an interactive terminal to
+run Neovim inside the workspace with a local terminal UI. Configuration and plugins
+live in the container. See [Neovim Remote UI](./neovim.mdx) for installation,
+options, and session lifetime. Use `--ide-launch=headless` to prepare Neovim
+without opening the UI.
+
 ### SSH
 
 When SSH configuration is enabled, Devsy adds a `WORKSPACE_NAME.devsy` entry to `~/.ssh/config` on the machine that runs Devsy when it creates a workspace.

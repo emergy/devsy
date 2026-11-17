@@ -136,6 +136,8 @@ func openDesktopIDE(
 	}
 
 	switch ideName {
+	case string(config.IDENvim):
+		return "", openNvim(ctx, ideOptions, params)
 	case string(config.IDEVSCode), string(config.IDEVSCodeInsiders), string(config.IDECursor),
 		string(config.IDECodium), string(config.IDEPositron), string(config.IDEWindsurf),
 		string(config.IDEAntigravity), string(config.IDEBob):

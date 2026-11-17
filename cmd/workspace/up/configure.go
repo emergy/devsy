@@ -78,6 +78,9 @@ func (cmd *UpCmd) openIDE(
 	}
 
 	ideConfig := client.WorkspaceConfig().IDE
+	if err := cmd.validateNvimLaunch(ideConfig.Name); err != nil {
+		return "", err
+	}
 	return opener.Open(ctx, ideConfig.Name, ideConfig.Options, cmd.buildIDEParams(
 		devsyConfig,
 		client,

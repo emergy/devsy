@@ -32,6 +32,9 @@ var _ = ginkgo.Describe("devsy ide test suite", ginkgo.Label("ide"), ginkgo.Orde
 				framework.ExpectNoError(err)
 			})
 
+			err = f.DevsyUpWithIDE(ctx, tempDir, "--ide-launch=skip", "--ide=nvim")
+			framework.ExpectNoError(err)
+
 			err = f.DevsyUpWithIDE(ctx, tempDir, "--ide-launch=skip", "--ide=vscode")
 			framework.ExpectNoError(err)
 
