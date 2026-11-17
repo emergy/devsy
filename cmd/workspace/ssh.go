@@ -50,6 +50,7 @@ type SSHCmd struct {
 	JumpContainer             bool
 	ReuseSSHAuthSock          string
 	AgentForwarding           bool
+	SSHAgentKeys              []string
 	GPGAgentForwarding        bool
 	GitSSHSignatureForwarding bool
 	GitSSHSigningKey          string
@@ -104,6 +105,11 @@ func (cmd *SSHCmd) Run(
 	devsyConfig *config.Config,
 	client client2.BaseWorkspaceClient,
 ) error {
+	cleanupAgent, err := workspace2.PrepareSSHAgent(ctx, client.WorkspaceConfig(), cmd.SSHAgentKeys)
+	if err != nil {
+		return err
+	}
+	defer cleanupAgent()
 	cmd.addPrivateKeysToAgentIfEnabled(ctx, devsyConfig)
 
 	// get user
@@ -211,6 +217,12 @@ func (cmd *SSHCmd) registerSessionFlags(sshCmd *cobra.Command) {
 func (cmd *SSHCmd) registerAgentForwardingFlags(sshCmd *cobra.Command) {
 	cliflags.Add(
 		sshCmd,
+		cliflags.StringArray(
+			&cmd.SSHAgentKeys,
+			names.SSHAgentKey,
+			nil,
+			"Allowed agent SHA256 fingerprint (repeatable); all clears the saved selection",
+		),
 		cliflags.Bool(&cmd.AgentForwarding, names.AgentForwarding, true,
 			"If true forward the local ssh keys to the remote machine"),
 		cliflags.String(&cmd.ReuseSSHAuthSock, names.ReuseSSHAuthSock, "",

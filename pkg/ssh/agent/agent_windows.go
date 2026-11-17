@@ -8,6 +8,7 @@ import (
 	"sync"
 
 	"github.com/Microsoft/go-winio"
+	"github.com/devsy-org/devsy/pkg/ssh/agentfilter"
 	"golang.org/x/crypto/ssh"
 	gosshagent "golang.org/x/crypto/ssh/agent"
 )
@@ -24,6 +25,13 @@ const (
  * in Windows 10/11 or utilize another alternative that support valid AF_UNIX sockets.
  */
 func GetSSHAuthSocket() string {
+	if filtered := os.Getenv(agentfilter.SocketEnvironment); filtered != "" {
+		return filtered
+	}
+	return UnfilteredSocket()
+}
+
+func UnfilteredSocket() string {
 	sshAuthSocket := os.Getenv("SSH_AUTH_SOCK")
 	if sshAuthSocket != "" {
 		return sshAuthSocket

@@ -5,12 +5,20 @@ package agent
 import (
 	"os"
 
+	"github.com/devsy-org/devsy/pkg/ssh/agentfilter"
 	"github.com/devsy-org/devsy/pkg/util"
 	"golang.org/x/crypto/ssh"
 	gosshagent "golang.org/x/crypto/ssh/agent"
 )
 
 func GetSSHAuthSocket() string {
+	if filtered := os.Getenv(agentfilter.SocketEnvironment); filtered != "" {
+		return filtered
+	}
+	return UnfilteredSocket()
+}
+
+func UnfilteredSocket() string {
 	sshAuthSocket := os.Getenv("SSH_AUTH_SOCK")
 	if sshAuthSocket != "" {
 		return util.ExpandTilde(sshAuthSocket)

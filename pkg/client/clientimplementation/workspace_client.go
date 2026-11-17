@@ -30,6 +30,7 @@ import (
 	"github.com/devsy-org/devsy/pkg/secrets"
 	"github.com/devsy-org/devsy/pkg/shell"
 	"github.com/devsy-org/devsy/pkg/ssh"
+	"github.com/devsy-org/devsy/pkg/ssh/agentfilter"
 	"github.com/devsy-org/devsy/pkg/status"
 	"github.com/devsy-org/devsy/pkg/subprocess"
 	"github.com/devsy-org/devsy/pkg/task"
@@ -855,6 +856,7 @@ type RunCommandOptions struct {
 }
 
 func RunCommand(ctx context.Context, opts RunCommandOptions) error {
+	opts.Environ = agentfilter.ProviderEnvironment(opts.Environ)
 	if opts.Cancellation == provider.ProviderCancellationFile {
 		return runProviderWithCancellation(ctx, opts)
 	}

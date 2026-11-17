@@ -1,0 +1,87 @@
+---
+title: Select forwarded SSH agent keys
+sidebar_label: SSH Agent Keys
+---
+
+SSH agent forwarding keeps its existing behavior by default. Workspaces without
+an explicit key selection continue forwarding their existing agent, including when
+opened in an external IDE. No filter process or extra agent socket is created.
+
+To expose only selected keys, obtain their SHA256 fingerprints locally:
+
+```sh
+ssh-add -l
+```
+
+Pass one `--ssh-agent-key` per fingerprint to `workspace up` or `workspace ssh`.
+Replace the example values with the fingerprints printed by `ssh-add -l`:
+
+```sh
+devsy workspace up . --ide nvim \
+  --ssh-agent-key 'SHA256:FIRST_FINGERPRINT' \
+  --ssh-agent-key 'SHA256:SECOND_FINGERPRINT'
+```
+
+For an existing workspace:
+
+```sh
+devsy workspace ssh nginx \
+  --ssh-agent-key 'SHA256:FIRST_FINGERPRINT' \
+  --ssh-agent-key 'SHA256:SECOND_FINGERPRINT'
+```
+
+Each explicit invocation replaces the entire selection. The selection is saved in
+the workspace's local state and reused by later SSH and IDE connections. Omitting
+the option retains the saved selection. Invalid fingerprints and a missing local
+agent produce errors; Devsy never falls back to an unrestricted agent when a
+selection is configured.
+
+Restore the previous unrestricted forwarding behavior explicitly with:
+
+```sh
+devsy workspace ssh nginx --ssh-agent-key all
+```
+
+`all` must be used alone. Agent forwarding can still be disabled with the existing
+`--agent-forwarding=false` SSH flag or `SSH_AGENT_FORWARDING=false` context option.
+A key selection does not enable forwarding when the context has disabled it.
+
+## KeePassXC and other agent integrations
+
+The filter talks to the agent already selected by the host's `SSH_AUTH_SOCK`.
+Keys managed by KeePassXC do not need to be exported or copied into the container.
+Adding or removing a key locally, including locking or unlocking the database,
+is reflected in the filtered agent without restarting it. If the selected key is
+not currently loaded, it remains unavailable until the original agent has it.
+SSH certificates for a selected private key are allowed too.
+
+In the workspace, inspect the forwarded identities with `ssh-add -l`. Only the
+selected keys appear. Signing requests for any other public key are rejected even
+if the remote process knows that public key. Key addition, removal, agent locking,
+and agent extensions are denied. The source agent and its other keys remain
+available to local applications. Devsy's automatic private-key loading is skipped
+for filtered connections. External provider commands also receive the filtered
+agent; include any agent key required to connect to the provider host.
+
+## SSH clients and lifetime
+
+Devsy uses a local Unix socket proxy so its built-in SSH connections and external
+OpenSSH-based IDE connections receive the same filtered view. Managed SSH entries
+use `ForwardAgent` with that socket path. `IdentityFile` and `IdentitiesOnly` alone
+do not restrict the forwarded agent.
+
+The proxy starts when needed, is shared by connections with the same workspace
+and key selection, and exits a few seconds after all connections using it close.
+It does not store private keys. SSH-based background services can also keep a
+connection alive. If the original agent's socket changes, close existing
+connections before reconnecting with the new agent.
+
+Changes apply to new connections; reconnect existing SSH sessions and IDEs after
+changing the selection. Broader OpenSSH rules that override the selected socket
+are reported as errors. Place the managed Devsy entry or its `Include` before
+such rules. An explicitly disabled `ForwardAgent no` remains disabled.
+
+Filtering currently requires a Linux or macOS host and a locally managed Devsy
+workspace. Unsupported hosts reject a configured selection; unrestricted SSH
+forwarding keeps its existing behavior. Agent extensions such as destination
+binding are not forwarded, so keys requiring those extensions may refuse to sign.

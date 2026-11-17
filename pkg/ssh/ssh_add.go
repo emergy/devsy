@@ -11,11 +11,15 @@ import (
 	"github.com/devsy-org/devsy/pkg/command"
 	"github.com/devsy-org/devsy/pkg/log"
 	devsshagent "github.com/devsy-org/devsy/pkg/ssh/agent"
+	"github.com/devsy-org/devsy/pkg/ssh/agentfilter"
 	"github.com/devsy-org/devsy/pkg/util"
 	"golang.org/x/crypto/ssh"
 )
 
 func AddPrivateKeysToAgent(ctx context.Context) error {
+	if os.Getenv(agentfilter.SocketEnvironment) != "" {
+		return nil
+	}
 	if devsshagent.GetSSHAuthSocket() == "" {
 		return fmt.Errorf("ssh-agent is not started")
 	} else if !command.Exists("ssh-add") {

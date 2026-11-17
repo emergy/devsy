@@ -21,7 +21,14 @@ func (cmd *UpCmd) registerFlags(upCmd *cobra.Command) {
 }
 
 func (cmd *UpCmd) registerSSHFlags(upCmd *cobra.Command) {
-	flags.Add(upCmd,
+	flags.Add(
+		upCmd,
+		flags.StringArray(
+			&cmd.SSHAgentKeys,
+			names.SSHAgentKey,
+			nil,
+			"Allowed agent SHA256 fingerprint (repeatable); all clears the saved selection",
+		),
 		flags.Bool(&cmd.ConfigureSSH, names.SSHConfigure, true,
 			"Add the workspace to your SSH config"),
 		flags.Bool(&cmd.GPGAgentForwarding, names.SSHGPGForwarding, false,

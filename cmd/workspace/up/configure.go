@@ -140,6 +140,10 @@ func (cmd *UpCmd) reconfigureSSHWithTunnel(
 	if err != nil {
 		return err
 	}
+	agentSocket, err := workspace2.SSHAgentSocket(client.WorkspaceConfig())
+	if err != nil {
+		return err
+	}
 
 	return devssh.ConfigureSSHConfig(devssh.SSHConfigParams{
 		SSHConfigPath:        path,
@@ -153,6 +157,8 @@ func (cmd *UpCmd) reconfigureSSHWithTunnel(
 		Provider:             client.Provider(),
 		ResolvePreferredHost: func() string { return sshPresentation(client) },
 		Owner:                owner,
+		AgentSocket:          agentSocket,
+		ResolveAgentSocket:   func() (string, error) { return workspace2.CommittedSSHAgentSocket(client.WorkspaceConfig()) },
 	})
 }
 
@@ -199,6 +205,10 @@ func configureSSH(client client2.BaseWorkspaceClient, params configureSSHParams)
 	if err != nil {
 		return err
 	}
+	agentSocket, err := workspace2.SSHAgentSocket(client.WorkspaceConfig())
+	if err != nil {
+		return err
+	}
 
 	err = devssh.ConfigureSSHConfig(devssh.SSHConfigParams{
 		SSHConfigPath:        sshConfigPath,
@@ -213,6 +223,8 @@ func configureSSH(client client2.BaseWorkspaceClient, params configureSSHParams)
 		Provider:             client.Provider(),
 		ResolvePreferredHost: func() string { return sshPresentation(client) },
 		Owner:                owner,
+		AgentSocket:          agentSocket,
+		ResolveAgentSocket:   func() (string, error) { return workspace2.CommittedSSHAgentSocket(client.WorkspaceConfig()) },
 	})
 	if err != nil {
 		return err
