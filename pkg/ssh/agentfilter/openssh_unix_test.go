@@ -164,6 +164,10 @@ func serveNativeAgent(
 				false,
 				ssh.Marshal(struct{ Status uint32 }{0}),
 			)
+			// Let OpenSSH acknowledge session closure before closing the transport.
+			_ = channel.Close()
+			for range requests {
+			}
 			return result
 		}
 	}
