@@ -33,9 +33,16 @@ const (
 	ContextOptionWSLgEnabled              = "WSLG_ENABLED"
 	ContextOptionWSLgDistro               = "WSLG_DISTRO"
 	ContextOptionWSLgUser                 = "WSLG_USER"
+	ContextOptionWorkspaceSync            = "WORKSPACE_SYNC"
 )
 
 var ContextOptions = []ContextOption{
+	{
+		Name:        ContextOptionWorkspaceSync,
+		Description: "Default background sync for local-folder workspaces on first up (saved per workspace)",
+		Default:     BoolFalse,
+		Enum:        []string{BoolTrue, BoolFalse},
+	},
 	{
 		Name:        ContextOptionGitHubCLIForwarding,
 		Description: "Specifies if Devsy should forward host GitHub CLI authentication into the workspace",

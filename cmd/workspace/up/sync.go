@@ -26,6 +26,9 @@ func (cmd *UpCmd) validateSyncSource(client clientpkg.BaseWorkspaceClient) error
 	if runtime.GOOS == "windows" {
 		return fmt.Errorf("--sync currently requires a Linux or macOS host")
 	}
+	if client.WorkspaceConfig().IsPlatform() {
+		return fmt.Errorf("--sync requires a locally managed workspace")
+	}
 	if client.WorkspaceConfig().Source.LocalFolder == "" {
 		return fmt.Errorf("--sync requires a workspace created from a local folder")
 	}

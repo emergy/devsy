@@ -217,6 +217,7 @@ func SaveWorkspaceConfig(workspace *Workspace) error {
 		toSave.DisplayName = committed.DisplayName
 		toSave.SSHHostAlias = committed.SSHHostAlias
 		toSave.SSHAgentKeys = committed.SSHAgentKeys
+		toSave.SyncEnabled = committed.SyncEnabled
 	}
 
 	return saveJSON(workspaceDir, WorkspaceConfigFile, &toSave, 0o644)

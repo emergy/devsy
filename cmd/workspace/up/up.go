@@ -33,6 +33,7 @@ import (
 	"github.com/devsy-org/devsy/pkg/util"
 	"github.com/devsy-org/devsy/pkg/workspace"
 	"github.com/spf13/cobra"
+	"github.com/spf13/pflag"
 )
 
 // UpCmd holds the up cmd flags.
@@ -57,6 +58,7 @@ type UpCmd struct {
 	IDELaunch          opener.IDELaunchMode
 	Reconfigure        bool
 	Sync               bool
+	syncFlag           *pflag.Flag
 	runSyncCommand     func(context.Context, []string) ([]byte, error)
 
 	SSHAgentKeys       []string
@@ -311,7 +313,7 @@ func (cmd *UpCmd) runWorkspace(
 	if err := cmd.validateInteractiveRoute(client); err != nil {
 		return err
 	}
-	if err := cmd.validateSyncSource(client); err != nil {
+	if err := cmd.prepareWorkspaceSync(ctx, devsyConfig, client); err != nil {
 		return err
 	}
 	cmd.LifecycleTerminal = nil

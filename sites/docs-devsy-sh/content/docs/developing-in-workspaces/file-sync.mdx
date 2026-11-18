@@ -72,6 +72,39 @@ already running workspace first. An existing worker with the same settings is
 reused. If it has different settings, stop it with `workspace sync . --stop` before
 using `up --sync`.
 
+## Save sync preferences
+
+Set the default for a context:
+
+```bash
+devsy context set --context k3s-awx-cluster -o WORKSPACE_SYNC=true
+```
+
+On the first CLI `workspace up`, Devsy saves the effective sync choice in the
+workspace, including `false`. Existing workspaces without a saved choice inherit
+the context setting on their next `up`. Later runs reuse that choice even if the
+context default changes. The default is `false` when the context has no setting.
+
+An explicit flag overrides and updates the saved choice:
+
+```bash
+devsy workspace up . --sync        # save enabled
+devsy workspace up .               # reuse the saved choice
+devsy workspace up . --sync=false  # save disabled and stop a running sync worker
+```
+
+Priority: explicit flag, saved workspace choice, context default. The saved setting
+survives container recreation; deleting and creating the workspace starts a new
+choice. `workspace sync --stop` stops the worker temporarily and leaves the saved
+choice intact, so a later `up` can start it again.
+
+The context default applies only to locally managed, local-folder workspaces on
+Linux and macOS. Other sources and hosts do not automatically enable sync. An
+explicit `--sync` on an unsupported workspace still reports an error. Prebuilds do
+not inherit or save sync preferences. The context setting does not start a worker
+immediately: starting still happens after a successful workspace setup, using
+`--background --delete --initial=local`.
+
 ## Read local and remote sync journals
 
 ```bash
