@@ -1,0 +1,108 @@
+---
+title: External Devcontainer Configuration
+sidebar_label: External Config
+---
+
+Use an external devcontainer file to choose a development image independently of
+the Git repository. With a Git source, an absolute external config path lets Devsy
+start the container first and clone the repository inside it. The repository data
+travels directly from the Git server to the container, instead of being cloned on
+your computer and uploaded again.
+
+## Select an external file
+
+```sh
+devsy workspace up git@example.com:team/project.git \
+  --devcontainer /home/alice/.devcontainers/remote.json
+```
+
+The external path must be absolute. Devsy also expands `~/` to the home directory
+of the user running the local CLI, including when the value is quoted:
+
+```sh
+devsy workspace up git@example.com:team/project.git \
+  --devcontainer '~/.devcontainers/remote.json'
+```
+
+A relative `--devcontainer .devcontainer/devcontainer.json` still selects a file
+inside the project and uses the existing host-clone flow. It does not enable
+cloning inside the container.
+
+A minimal external configuration is:
+
+```json
+{
+  "image": "mcr.microsoft.com/devcontainers/base:ubuntu",
+  "remoteUser": "vscode"
+}
+```
+
+Registry features are supported. Local `extends` files are resolved before startup
+and the merged configuration is sent to the container. The host reads the external
+configuration, but does not clone or inspect the Git repository for project secret
+configuration in this mode. Secret declarations come from the external config;
+SOPS source paths are resolved relative to that file's directory. Explicit CLI
+secrets and context secret attachments keep their usual behavior.
+
+## Set a context default
+
+```sh
+devsy context set --context my-context \
+  -o 'DEVCONTAINER=~/.devcontainers/remote.json'
+devsy workspace up git@example.com:team/project.git --context my-context
+```
+
+`DEVCONTAINER` accepts only an absolute path or `~/path`, not a relative path or an
+`image:`, `id:`, or `none` selector. An empty value disables the context default:
+
+```sh
+devsy context set --context my-context -o DEVCONTAINER=
+```
+
+The priority is **explicit devcontainer selection, saved workspace selection,
+context default, project discovery**. The context default is saved in workspaces
+without a selection, including local-folder workspaces. Changing the default does
+not replace a saved selection. Images, existing-container sources, and snapshot
+restores do not inherit it. An explicit `--devcontainer none` ignores the external
+default and uses the existing source preparation flow.
+
+## Startup and repeated runs
+
+Devsy sends the prepared configuration and generated feature build files to the
+container, prepares the image, and then clones the source before the container's
+lifecycle hooks. Additional local bind mounts can still require file uploads.
+SSH-agent signing and HTTPS credential requests may cross the local connection;
+the repository contents do not. The Git server must be reachable from the
+container, with the required authentication. Existing SSH key filters still apply.
+
+An existing checkout is reused, including with `--recreate`, so edits are retained.
+`--reset` stages a fresh clone before replacing the old source. A failed clone
+keeps the old checkout. Unexpected files without Git metadata cause an error rather
+than being silently removed. A repository that occupies Devsy's generated external
+profile path also causes an error.
+
+Git sources still do not enable [file sync](./file-sync.mdx), even when the context
+sets `WORKSPACE_SYNC=true`: there is no local project folder to watch.
+
+## Supported configurations
+
+This mode currently requires an `image` with Git installed and the default workspace mount. Registry
+features and container lifecycle hooks are supported. Dockerfile builds, Compose,
+local feature paths, `initializeCommand`, repository subpaths, and `--prebuild`
+are not supported. Invalid or missing external configs fail without falling back
+to host cloning. Managed platform workspaces retain their existing source flow.
+
+To use the existing host-clone flow explicitly for an invocation:
+
+```sh
+devsy workspace up git@example.com:team/project.git \
+  --devcontainer '~/.devcontainers/remote.json' \
+  --pull-from-inside-container=false
+```
+
+When switching an existing container-cloned workspace to host cloning, Devsy
+requires `--recreate --reset` to initialize the host checkout. Reset replaces
+workspace source files, so preserve any edits first.
+
+The external file must be available on the host that runs Devsy's provider agent.
+For local Docker and Kubernetes providers, that is the computer running the CLI.

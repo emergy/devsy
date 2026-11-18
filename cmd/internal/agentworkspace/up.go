@@ -714,7 +714,17 @@ type prepareWorkspaceParams struct {
 // Note: This function modifies params.workspaceInfo.ContentFolder when platform is enabled with a local folder.
 func prepareWorkspace(ctx context.Context, params prepareWorkspaceParams) error {
 	useAgentContentDir(params.workspaceInfo)
+	if _, err := devcontainer.PrepareExternalGitClone(
+		ctx,
+		params.workspaceInfo.Workspace,
+		&params.workspaceInfo.CLIOptions,
+	); err != nil {
+		return err
+	}
 
+	if err := checkExternalHostClone(params.workspaceInfo); err != nil {
+		return err
+	}
 	folder, err := initContentFolder(ctx, params.workspaceInfo)
 	if err != nil {
 		return err
@@ -813,6 +823,18 @@ type prepareGitWorkspaceParams struct {
 }
 
 func prepareGitWorkspace(ctx context.Context, params prepareGitWorkspaceParams) error {
+	inside, err := devcontainer.PrepareExternalGitClone(
+		ctx,
+		params.workspaceInfo.Workspace,
+		&params.workspaceInfo.CLIOptions,
+	)
+	if err != nil {
+		return err
+	}
+	if inside {
+		params.logger.Info("repository will be cloned inside the container; skipping host clone")
+		return nil
+	}
 	if params.workspaceInfo.CLIOptions.Reset {
 		params.logger.Info("resetting git based workspace, removing old content folder")
 		if err := os.RemoveAll(params.workspaceInfo.ContentFolder); err != nil {

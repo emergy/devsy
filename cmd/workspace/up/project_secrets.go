@@ -3,10 +3,12 @@ package up
 import (
 	"context"
 	"encoding/base64"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"path/filepath"
 
+	"github.com/devsy-org/devsy/pkg/devcontainer"
 	gitpkg "github.com/devsy-org/devsy/pkg/git"
 	provider2 "github.com/devsy-org/devsy/pkg/provider"
 	"github.com/devsy-org/devsy/pkg/secrets"
@@ -60,6 +62,12 @@ func (cmd *UpCmd) discoverProjectSecrets(
 	}
 	if source.GitRepository == "" {
 		return nil, nil
+	}
+	if provider2.ExternalGitClone(
+		&provider2.Workspace{Source: *source, DevContainerSource: cmd.DevContainerSource},
+		cmd.CLIOptions,
+	) {
+		return cmd.discoverExternalProjectSecrets(ctx)
 	}
 	return cmd.discoverRemoteProjectSecrets(ctx, source)
 }
@@ -223,4 +231,33 @@ func validateBootstrapSecretReference(
 		)
 	}
 	return resolved, nil
+}
+
+// External configuration replaces repository discovery, including its secret
+// declarations. Encrypted sources are resolved beside that external file.
+func (cmd *UpCmd) discoverExternalProjectSecrets(
+	ctx context.Context,
+) (*projectSecretContext, error) {
+	conf, err := devcontainer.ReadExternalGitConfig(ctx, cmd.DevContainerSource)
+	if err != nil {
+		return nil, err
+	}
+	data, err := json.Marshal(conf)
+	if err != nil {
+		return nil, err
+	}
+	cfg, err := parseValidProjectConfig(data)
+	if err != nil || cfg == nil {
+		return nil, err
+	}
+	project := &projectSecretContext{config: cfg, sources: map[string]secrets.Source{}}
+	root := filepath.Dir(cmd.DevContainerSource)
+	for _, source := range cfg.SecretSources {
+		path, err := secrets.ResolveProjectSourcePath(root, source.Path)
+		if err != nil {
+			return nil, err
+		}
+		project.sources[source.Name] = secrets.NewSOPSSource(source.Name, path, source.Format)
+	}
+	return project, nil
 }

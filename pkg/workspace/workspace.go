@@ -45,23 +45,24 @@ type RemoteCreator interface {
 
 // ResolveParams carries the `devsy up|build` CLI input used to find or create a workspace.
 type ResolveParams struct {
-	IDE                  string
-	IDEOptions           []string
-	Args                 []string
-	DesiredID            string
-	DesiredMachine       string
-	ProviderUserOptions  []string
-	ReconfigureProvider  bool
-	DevContainerImage    string
-	DevContainerPath     string
-	DevContainerID       string
-	DevContainerSource   string
-	SSHConfigPath        string
-	SSHConfigIncludePath string
-	Source               *providerpkg.WorkspaceSource
-	UID                  string
-	ChangeLastUsed       bool
-	Owner                platform.OwnerFilter
+	IDE                       string
+	IDEOptions                []string
+	Args                      []string
+	DesiredID                 string
+	DesiredMachine            string
+	ProviderUserOptions       []string
+	ReconfigureProvider       bool
+	DevContainerImage         string
+	DevContainerPath          string
+	DevContainerID            string
+	DevContainerSource        string
+	DefaultDevContainerSource string
+	SSHConfigPath             string
+	SSHConfigIncludePath      string
+	Source                    *providerpkg.WorkspaceSource
+	UID                       string
+	ChangeLastUsed            bool
+	Owner                     platform.OwnerFilter
 }
 
 // Resolve finds an existing workspace matching the params or creates a new one,
@@ -160,9 +161,18 @@ func applyDevContainerSelection(workspace *providerpkg.Workspace, params Resolve
 		return setDevContainerSelection(workspace, "", params.DevContainerPath, "")
 	case params.DevContainerID != "":
 		return setDevContainerSelection(workspace, "", "", params.DevContainerID)
+	case params.DefaultDevContainerSource != "" && inheritsExternalDevContainer(workspace):
+		return setDevContainerSelection(workspace, params.DefaultDevContainerSource, "", "")
 	default:
 		return false
 	}
+}
+
+func inheritsExternalDevContainer(workspace *providerpkg.Workspace) bool {
+	return workspace.DevContainerSource == "" && workspace.DevContainerPath == "" &&
+		workspace.DevContainerID == "" && workspace.DevContainerImage == "" &&
+		workspace.DevContainerConfig == nil && workspace.Source.Image == "" &&
+		workspace.Source.Container == "" && workspace.Source.Snapshot == ""
 }
 
 func setDevContainerSelection(

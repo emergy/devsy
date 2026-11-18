@@ -383,6 +383,10 @@ func (r *runner) rawConfigFromSourceWithContext(
 		}
 		return r.saveSynthesizedConfig(defaultConfig)
 	case SourcePath:
+		if r.workspaceConfig != nil &&
+			provider.ExternalGitClone(r.workspaceConfig.Workspace, options) {
+			return r.importExternalGitConfig(ctx, spec.Path)
+		}
 		return r.importExternalDevContainerWithContext(ctx, spec.Path)
 	case SourceID:
 		return nil, fmt.Errorf("devcontainer id source must be resolved before build")
@@ -611,6 +615,11 @@ func (r *runner) substitute(
 	options provider.CLIOptions,
 	rawParsedConfig *config.DevContainerConfig,
 ) (*config.SubstitutedConfig, *config.SubstitutionContext, error) {
+	if r.workspaceConfig != nil && provider.ExternalGitClone(r.workspaceConfig.Workspace, options) {
+		if err := validateExternalGitConfig(rawParsedConfig); err != nil {
+			return nil, nil, err
+		}
+	}
 	substitutionContext := r.buildSubstitutionContext(options, rawParsedConfig)
 
 	parsedConfig, err := applySubstitution(substitutionContext, rawParsedConfig)

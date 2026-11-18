@@ -77,11 +77,20 @@ func ResolveSourceSpec(opts *provider.CLIOptions) error {
 		opts.DevContainerID = spec.ID
 		opts.DevContainerSource = ""
 	case SourcePath:
+		if strings.HasPrefix(spec.Path, "~/") {
+			expanded, err := provider.ExternalDevContainerPath(spec.Path)
+			if err != nil {
+				return err
+			}
+			spec.Path, opts.DevContainerSource = expanded, expanded
+		}
 		// An in-repo relative path is a config path; an external absolute
 		// path is left in the source so the runner imports it.
 		if !filepath.IsAbs(spec.Path) {
 			opts.DevContainerPath = spec.Path
 			opts.DevContainerSource = ""
+		} else {
+			opts.DevContainerSource = filepath.Clean(spec.Path)
 		}
 	case SourceNone, SourceImage:
 	}

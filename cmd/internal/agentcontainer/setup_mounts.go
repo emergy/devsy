@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"path/filepath"
 	"time"
 
 	agentsnapshot "github.com/devsy-org/devsy/pkg/agent/snapshot"
@@ -35,6 +36,15 @@ func (cmd *SetupContainerCmd) syncMounts(ctx context.Context, state *containerSt
 
 	log.Debugf("syncing mounts: %v", mounts)
 	for _, m := range mounts {
+		if externalContainerGit(state.workspaceInfo) {
+			workspace := config.GetWorkspaceMount(state.setupInfo)
+			if workspace != nil && filepath.Clean(m.Target) == filepath.Clean(workspace.Target) {
+				if err := streamExternalGitConfig(ctx, state, m); err != nil {
+					return err
+				}
+				continue
+			}
+		}
 		if !state.workspaceInfo.CLIOptions.Reset {
 			files, err := os.ReadDir(m.Target)
 			if err == nil && len(files) > 0 {
