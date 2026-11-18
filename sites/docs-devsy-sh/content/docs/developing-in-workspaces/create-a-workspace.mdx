@@ -49,19 +49,95 @@ devsy provider add docker
 
 **Git repository**
 
+A repository address without a URL scheme uses HTTPS. These commands select the
+same repository and transport:
+
 ```sh
 devsy workspace up github.com/microsoft/vscode-remote-try-node
+devsy workspace up https://github.com/microsoft/vscode-remote-try-node
 ```
 
-Add `@` and a ref to pick a branch, commit, or pull request:
+To choose the transport explicitly:
+
+| Address format | Transport |
+| --- | --- |
+| `https://github.com/OWNER/REPOSITORY.git` | Git over HTTPS. |
+| `git@github.com:OWNER/REPOSITORY.git` | Git over SSH, using the SSH user `git`. |
+| `ssh://git@github.com/OWNER/REPOSITORY.git` | Git over SSH with an explicit URL scheme. |
+
+For example, these two SSH forms are equivalent:
 
 ```sh
-devsy workspace up github.com/microsoft/vscode-remote-try-node@main
-devsy workspace up github.com/microsoft/vscode-remote-try-node@sha256:15ba80171af11374143288fd3d54898860107323
-devsy workspace up github.com/microsoft/vscode-remote-try-node@pull/108/head # GitHub only
+devsy workspace up git@github.com:microsoft/vscode-remote-try-node.git
+devsy workspace up ssh://git@github.com/microsoft/vscode-remote-try-node.git
 ```
 
-Devsy forwards your Git credentials, so private repositories work. Use `--id` to name the workspace and create several from one repository.
+Use a colon after the host in the short SSH form and a slash in the `ssh://`
+form. The `git@` prefix specifies an SSH user; it does not select a separate
+transport called `git`. Devsy also accepts a `git:` source prefix, such as
+`git:https://github.com/OWNER/REPOSITORY.git`; that prefix identifies a Git source,
+while the following URL determines its transport. Your Git configuration can
+rewrite URLs through `url.<base>.insteadOf`, just as it does for `git clone`.
+
+These formats work with other Git hosts too. Devsy forwards your Git credentials
+for private repositories; SSH URLs require SSH authentication, and HTTPS URLs use
+HTTPS credentials.
+
+#### Select a branch, tag, commit, or request
+
+Without a revision suffix, Devsy uses the repository's default branch. Append
+`@` and a branch or tag name, `@sha256:` and a commit ID, or a request ref:
+
+| Suffix | Selection |
+| --- | --- |
+| `@main` | Branch named `main`. |
+| `@v1.2.3` | Tag named `v1.2.3`, if that tag exists in the repository. |
+| `@sha256:15ba80171af11374143288fd3d54898860107323` | A specific Git commit. |
+| `@pull/108/head` | GitHub pull request 108. |
+| `@merge-requests/108/head` | GitLab merge request 108. |
+
+`sha256:` is Devsy's commit-selection marker. Pass the actual Git commit ID after
+it; do not calculate a SHA-256 digest of the commit ID. The 40-character example
+above is a SHA-1 Git object ID despite the marker's name.
+
+The suffix works with both HTTPS and SSH. Replace `v1.2.3` with an existing tag
+when using these examples:
+
+```sh
+devsy workspace up 'https://github.com/microsoft/vscode-remote-try-node.git@main'
+devsy workspace up 'https://github.com/microsoft/vscode-remote-try-node.git@v1.2.3'
+devsy workspace up 'git@github.com:microsoft/vscode-remote-try-node.git@v1.2.3'
+devsy workspace up 'ssh://git@github.com/microsoft/vscode-remote-try-node.git@main'
+devsy workspace up 'https://github.com/microsoft/vscode-remote-try-node.git@sha256:15ba80171af11374143288fd3d54898860107323'
+devsy workspace up 'https://github.com/microsoft/vscode-remote-try-node.git@pull/108/head'
+```
+
+In the short SSH form, the first `@` separates the SSH user from the host; the
+final `@` introduces the revision. A branch or tag selection is passed to
+`git clone --branch`, which accepts either. Tags normally produce a detached
+HEAD. Use distinct branch and tag names to avoid ambiguity.
+
+Use `--id` to name the workspace and create several from one repository.
+
+<Callout title="Git sources and file sync">
+For a new workspace created from a Git URL, `WORKSPACE_SYNC=true` in the context
+does not automatically enable synchronization. A Git URL does not identify a
+local project folder to watch. Explicit `--sync` reports
+`--sync requires a workspace created from a local folder`.
+
+To synchronize a local checkout, clone the repository yourself and create a
+workspace from that folder:
+
+```sh
+git clone https://github.com/microsoft/vscode-remote-try-node.git
+cd vscode-remote-try-node
+devsy workspace up . --sync
+```
+
+For a new local-folder workspace, you can omit `--sync` when the context already
+has `WORKSPACE_SYNC=true`. See [File sync](./file-sync.mdx#set-a-context-default)
+for saved preferences and precedence.
+</Callout>
 
 **Local folder**
 
