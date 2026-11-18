@@ -1,0 +1,38 @@
+---
+title: Ownership of copied bind mounts
+sidebar_label: Copied Mounts
+---
+
+Providers such as Kubernetes cannot bind a folder from your local computer
+directly into a remote container. Devsy copies additional `type=bind` mounts into
+the provider's storage instead.
+
+After the container image and dockerless features are ready, Devsy assigns these
+copied mount directories and their contents to the container's resolved
+`remoteUser`. The container account supplies the UID and primary GID; your local
+computer's numeric IDs are not used. Permission bits, including `0600` on private
+files, are preserved. Symbolic links are reassigned without following their targets.
+
+For example, a local HOME mount declared as:
+
+```json
+{
+  "remoteUser": "developer",
+  "mounts": [
+    "source=${localEnv:HOME}/.devpod-home,target=/home/developer,type=bind"
+  ]
+}
+```
+
+becomes accessible to `developer` inside the container. This runs before lifecycle
+commands, dotfiles installation, and IDE setup. It also repairs ownership on a
+later `workspace up` when a copied volume is already populated and its upload is
+skipped. A reset or another upload is not required for the ownership step.
+
+Native Docker bind mounts, named volumes, and snapshot restoration retain their
+existing ownership behavior. The workspace folder uses its separate ownership
+setup. Filesystems that refuse ownership changes produce a warning; Devsy does
+not widen file permissions to work around the refusal.
+
+Updating the local binary does not change a running container by itself. A
+subsequent setup must run the updated agent to apply this behavior.

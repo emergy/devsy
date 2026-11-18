@@ -296,6 +296,10 @@ func (cmd *SetupContainerCmd) prepareWorkspace(
 		return fmt.Errorf("dockerless build: %w", err)
 	}
 
+	if err := cmd.chownStreamedMounts(state); err != nil {
+		return err
+	}
+
 	if err := fillContainerEnv(state.setupInfo); err != nil {
 		return err
 	}
