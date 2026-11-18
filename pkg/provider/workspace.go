@@ -32,6 +32,8 @@ type Workspace struct {
 	DisplayName  string   `json:"displayName,omitempty"`
 	SSHHostAlias string   `json:"sshHostAlias,omitempty"`
 	SSHAgentKeys []string `json:"sshAgentKeys,omitempty"`
+	// SyncEnabled distinguishes a saved false choice from a workspace without a preference.
+	SyncEnabled *bool `json:"syncEnabled,omitempty"`
 
 	// Picture is the project social media image
 	Picture string `json:"picture,omitempty"`
