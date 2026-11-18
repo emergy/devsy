@@ -105,7 +105,12 @@ func (cmd *SSHCmd) Run(
 	devsyConfig *config.Config,
 	client client2.BaseWorkspaceClient,
 ) error {
-	cleanupAgent, err := workspace2.PrepareSSHAgent(ctx, client.WorkspaceConfig(), cmd.SSHAgentKeys)
+	cleanupAgent, err := workspace2.PrepareSSHAgent(
+		ctx,
+		client.WorkspaceConfig(),
+		cmd.SSHAgentKeys,
+		devsyConfig,
+	)
 	if err != nil {
 		return err
 	}
@@ -221,7 +226,7 @@ func (cmd *SSHCmd) registerAgentForwardingFlags(sshCmd *cobra.Command) {
 			&cmd.SSHAgentKeys,
 			names.SSHAgentKey,
 			nil,
-			"Allowed agent SHA256 fingerprint (repeatable); all clears the saved selection",
+			"Allowed agent SHA256 fingerprint (repeatable); all disables filtering, context inherits the default",
 		),
 		cliflags.Bool(&cmd.AgentForwarding, names.AgentForwarding, true,
 			"If true forward the local ssh keys to the remote machine"),

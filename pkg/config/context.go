@@ -34,9 +34,14 @@ const (
 	ContextOptionWSLgDistro               = "WSLG_DISTRO"
 	ContextOptionWSLgUser                 = "WSLG_USER"
 	ContextOptionWorkspaceSync            = "WORKSPACE_SYNC"
+	ContextOptionSSHAgentKeys             = "SSH_AGENT_KEYS"
 )
 
 var ContextOptions = []ContextOption{
+	{
+		Name:        ContextOptionSSHAgentKeys,
+		Description: "Default forwarded SSH agent SHA256 fingerprints, comma-separated; all allows every key",
+	},
 	{
 		Name:        ContextOptionWorkspaceSync,
 		Description: "Default background sync for local-folder workspaces on first up (saved per workspace)",

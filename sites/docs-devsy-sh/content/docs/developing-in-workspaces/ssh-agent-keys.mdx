@@ -3,15 +3,44 @@ title: Select forwarded SSH agent keys
 sidebar_label: SSH Agent Keys
 ---
 
-SSH agent forwarding keeps its existing behavior by default. Workspaces without
-an explicit key selection continue forwarding their existing agent, including when
-opened in an external IDE. No filter process or extra agent socket is created.
+SSH agent forwarding keeps its existing behavior by default. With neither
+a workspace selection nor a context key default, workspaces forward their existing
+agent, including when opened in an external IDE. No filter process or extra agent socket is created.
 
 To expose only selected keys, obtain their SHA256 fingerprints locally:
 
 ```sh
-ssh-add -l
+ssh-add -l -E sha256
 ```
+
+## Set a context default
+
+Set `SSH_AGENT_KEYS` on the context that contains your provider. Use a
+comma-separated list of SHA256 fingerprints:
+
+```sh
+devsy context set --context my-context \
+  -o 'SSH_AGENT_KEYS=SHA256:FIRST_FINGERPRINT,SHA256:SECOND_FINGERPRINT'
+```
+
+Replace the example fingerprints with values from `ssh-add -l -E sha256` and `my-context`
+with your context name. This setting applies to all providers in the context.
+Workspaces without an explicit selection inherit it on their next `workspace up`
+or `workspace ssh`. Inherited selections follow later changes to the context.
+Existing explicit workspace selections, including those saved before this option
+was added, keep their priority.
+
+To remove the context's default filter:
+
+```sh
+devsy context set --context my-context -o SSH_AGENT_KEYS=all
+```
+
+An unset option also means unrestricted forwarding. These defaults do not replace
+explicit workspace selections. Invalid fingerprints are reported when resolving a
+connection, with no fallback to an unrestricted agent.
+
+## Override a workspace selection
 
 Pass one `--ssh-agent-key` per fingerprint to `workspace up` or `workspace ssh`.
 Replace the example values with the fingerprints printed by `ssh-add -l`:
@@ -32,17 +61,28 @@ devsy workspace ssh nginx \
 
 Each explicit invocation replaces the entire selection. The selection is saved in
 the workspace's local state and reused by later SSH and IDE connections. Omitting
-the option retains the saved selection. Invalid fingerprints and a missing local
-agent produce errors; Devsy never falls back to an unrestricted agent when a
+the option retains an explicit selection, or inherits the context default. Invalid
+fingerprints and a missing local agent produce errors; Devsy never falls back to an unrestricted agent when a
 selection is configured.
 
-Restore the previous unrestricted forwarding behavior explicitly with:
+Disable filtering for one workspace, even when its context has a key default:
 
 ```sh
 devsy workspace ssh nginx --ssh-agent-key all
 ```
 
-`all` must be used alone. Agent forwarding can still be disabled with the existing
+To remove a workspace override and inherit the context again:
+
+```sh
+devsy workspace ssh nginx --ssh-agent-key context
+```
+
+Priority: **explicit flag, saved workspace override, context default**. Both `all`
+and `context` must be used alone. `all` saves an unrestricted workspace override;
+`context` resumes inheritance. Changes apply to new connections, so reconnect
+existing SSH sessions and IDEs after changing the default or an override.
+
+Agent forwarding can still be disabled with the existing
 `--agent-forwarding=false` SSH flag or `SSH_AGENT_FORWARDING=false` context option.
 A key selection does not enable forwarding when the context has disabled it.
 

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 
+	"github.com/devsy-org/devsy/pkg/config"
 	"github.com/devsy-org/devsy/pkg/provider"
 	devssh "github.com/devsy-org/devsy/pkg/ssh"
 	"github.com/devsy-org/devsy/pkg/ssh/agent"
@@ -53,90 +54,86 @@ func PrepareSSHAgent(
 	ctx context.Context,
 	workspace *provider.Workspace,
 	requested []string,
+	cfg *config.Config,
 ) (func(), error) {
-	next, err := resolveAgentSelection(workspace, requested)
+	next, err := resolveAgentSelection(workspace, requested, cfg)
 	if err != nil {
 		return nil, err
 	}
 	if next == nil {
 		return func() {}, nil
 	}
-	socket, err := SSHAgentSocket(next)
-	if err != nil {
-		return nil, err
-	}
-	if requested != nil || socket != "" {
+	if requested != nil || len(next.SSHAgentKeys) > 0 ||
+		workspace.SSHAgentKeysSource != "" || next.SSHAgentKeysSource != "" {
 		if err := configureAgentSelection(
 			ctx,
-			agentSelectionChange{workspace, next, socket, requested != nil},
+			agentSelectionChange{workspace, next, requested, cfg},
 		); err != nil {
 			return nil, err
 		}
 	}
-	return activateAgentFilter(ctx, socket, next.SSHAgentKeys)
-}
-
-func resolveAgentSelection(
-	workspace *provider.Workspace,
-	requested []string,
-) (*provider.Workspace, error) {
-	if workspace == nil {
-		if requested != nil {
-			return nil, fmt.Errorf("SSH agent key selection requires a workspace")
-		}
-		return nil, nil
-	}
-	selected := requested
-	if requested == nil {
-		selected = workspace.SSHAgentKeys
-	}
-	keys, err := agentfilter.Normalize(selected)
+	socket, err := SSHAgentSocket(next)
 	if err != nil {
 		return nil, err
 	}
-	if workspace.IsPlatform() && (requested != nil || len(keys) > 0) {
-		return nil, fmt.Errorf(
-			"SSH agent key selection currently requires a locally managed workspace",
-		)
-	}
-	next := *workspace
-	next.SSHAgentKeys = keys
-	return &next, nil
+	return activateAgentFilter(ctx, socket, next.SSHAgentKeys)
 }
 
 type agentSelectionChange struct {
 	workspace, next *provider.Workspace
-	socket          string
-	save            bool
+	requested       []string
+	config          *config.Config
 }
 
 func configureAgentSelection(ctx context.Context, change agentSelectionChange) error {
-	workspace, next, socket, save := change.workspace, change.next, change.socket, change.save
+	workspace := change.workspace
 	owner, err := devssh.NewOwner(workspace.Context, workspace.ID, workspace.UID)
 	if err != nil {
 		return err
 	}
 	params := devssh.AgentSocketParams{
-		Owner:       owner,
-		Workspace:   workspace.ID,
-		ConfigPath:  workspace.SSHConfigPath,
-		IncludePath: workspace.SSHConfigIncludePath,
-		Socket:      socket,
+		Owner: owner, Workspace: workspace.ID,
+		ConfigPath: workspace.SSHConfigPath, IncludePath: workspace.SSHConfigIncludePath,
 	}
-	var commit func() error
-	if !save {
-		params.ResolveSocket = func() (string, error) { return CommittedSSHAgentSocket(workspace) }
-	}
-	if save {
-		commit = func() error { return provider.SaveWorkspaceSSHAgentKeys(workspace, next.SSHAgentKeys) }
+	params.ResolveSocket = func() (string, error) { return resolveAgentChange(change) }
+	commit := func() error {
+		return provider.SaveWorkspaceSSHAgentSelection(
+			workspace,
+			change.next.SSHAgentKeys,
+			change.next.SSHAgentKeysSource,
+		)
 	}
 	if err := devssh.UpdateAgentSocket(params, commit); err != nil {
 		return err
 	}
-	if save {
-		workspace.SSHAgentKeys = next.SSHAgentKeys
+	workspace.SSHAgentKeys = change.next.SSHAgentKeys
+	workspace.SSHAgentKeysSource = change.next.SSHAgentKeysSource
+	params.Socket, err = SSHAgentSocket(change.next)
+	if err != nil {
+		return err
 	}
 	return devssh.VerifyAgentSocket(ctx, params)
+}
+
+// Resolve again under the SSH config lock so stale up processes cannot overwrite
+// a workspace override saved by a newer connection.
+func resolveAgentChange(change agentSelectionChange) (string, error) {
+	committed, err := provider.LoadWorkspaceConfig(change.workspace.Context, change.workspace.ID)
+	if err != nil {
+		return "", err
+	}
+	if committed.UID != change.workspace.UID {
+		return "", fmt.Errorf(
+			"workspace %s was recreated while configuring SSH agent forwarding",
+			change.workspace.ID,
+		)
+	}
+	next, err := resolveAgentSelection(committed, change.requested, change.config)
+	if err != nil {
+		return "", err
+	}
+	*change.next = *next
+	return SSHAgentSocket(next)
 }
 
 func activateAgentFilter(ctx context.Context, socket string, keys []string) (func(), error) {

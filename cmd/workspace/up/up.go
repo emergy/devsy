@@ -286,7 +286,12 @@ func (cmd *UpCmd) Run(
 	client client2.BaseWorkspaceClient,
 	args []string,
 ) (retErr error) {
-	cleanupAgent, err := workspace.PrepareSSHAgent(ctx, client.WorkspaceConfig(), cmd.SSHAgentKeys)
+	cleanupAgent, err := workspace.PrepareSSHAgent(
+		ctx,
+		client.WorkspaceConfig(),
+		cmd.SSHAgentKeys,
+		devsyConfig,
+	)
 	if err != nil {
 		return err
 	}

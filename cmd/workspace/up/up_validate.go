@@ -28,7 +28,7 @@ const (
 )
 
 func (cmd *UpCmd) validate() error {
-	if _, err := agentfilter.Normalize(cmd.SSHAgentKeys); err != nil {
+	if err := agentfilter.ValidateSelection(cmd.SSHAgentKeys); err != nil {
 		return err
 	}
 	if err := cmd.validateInteractivePostStart(); err != nil {

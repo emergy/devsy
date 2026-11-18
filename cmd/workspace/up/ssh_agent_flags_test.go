@@ -30,3 +30,11 @@ func TestUpSSHAgentKeyFlagIsOptInAndRepeatable(t *testing.T) {
 	require.Equal(t, []string{agentFlagFirst, agentFlagSecond}, keys)
 	require.ErrorContains(t, (&UpCmd{SSHAgentKeys: keys}).validate(), "fingerprint")
 }
+
+func TestUpAgentContextSelectionPassesValidation(t *testing.T) {
+	cmd := NewUpCmd(&flags.GlobalFlags{})
+	require.NoError(t, cmd.ParseFlags([]string{"--ssh-agent-key", "context"}))
+	keys, err := cmd.Flags().GetStringArray(names.SSHAgentKey)
+	require.NoError(t, err)
+	require.NoError(t, (&UpCmd{SSHAgentKeys: keys}).validate())
+}

@@ -124,3 +124,12 @@ func keyFingerprint(key ssh.PublicKey) string {
 	}
 	return ssh.FingerprintSHA256(key)
 }
+
+// ValidateSelection also accepts the CLI request to return to context defaults.
+func ValidateSelection(keys []string) error {
+	if len(keys) == 1 && keys[0] == "context" {
+		return nil
+	}
+	_, err := Normalize(keys)
+	return err
+}
