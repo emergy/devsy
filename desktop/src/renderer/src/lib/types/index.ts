@@ -47,6 +47,7 @@ export interface Workspace {
   effectiveDisplayName?: string
   sshHostAlias?: string
   sshAgentKeys?: string[]
+  sshAgentKeysSource?: "workspace" | "context"
   syncEnabled?: boolean
   preferredSSHHost?: string
   canonicalSSHHost?: string

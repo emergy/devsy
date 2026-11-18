@@ -29,9 +29,10 @@ type Workspace struct {
 	// UID is used to identify this specific workspace
 	UID string `json:"uid,omitempty"`
 
-	DisplayName  string   `json:"displayName,omitempty"`
-	SSHHostAlias string   `json:"sshHostAlias,omitempty"`
-	SSHAgentKeys []string `json:"sshAgentKeys,omitempty"`
+	DisplayName        string   `json:"displayName,omitempty"`
+	SSHHostAlias       string   `json:"sshHostAlias,omitempty"`
+	SSHAgentKeys       []string `json:"sshAgentKeys,omitempty"`
+	SSHAgentKeysSource string   `json:"sshAgentKeysSource,omitempty"`
 	// SyncEnabled distinguishes a saved false choice from a workspace without a preference.
 	SyncEnabled *bool `json:"syncEnabled,omitempty"`
 

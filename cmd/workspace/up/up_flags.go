@@ -28,7 +28,7 @@ func (cmd *UpCmd) registerSSHFlags(upCmd *cobra.Command) {
 			&cmd.SSHAgentKeys,
 			names.SSHAgentKey,
 			nil,
-			"Allowed agent SHA256 fingerprint (repeatable); all clears the saved selection",
+			"Allowed agent SHA256 fingerprint (repeatable); all disables filtering, context inherits the default",
 		),
 		flags.Bool(&cmd.ConfigureSSH, names.SSHConfigure, true,
 			"Add the workspace to your SSH config"),

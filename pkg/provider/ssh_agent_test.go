@@ -25,8 +25,31 @@ func TestAgentSelectionSurvivesStaleWorkspaceSavesAndPresentationEdits(t *testin
 	loaded, err = LoadWorkspaceConfig(workspace.Context, workspace.ID)
 	require.NoError(t, err)
 	require.Empty(t, loaded.SSHAgentKeys)
+	require.Equal(t, SSHAgentKeysWorkspace, loaded.SSHAgentKeysSource)
 	recreated := *workspace
 	recreated.UID = "new-instance"
 	require.NoError(t, SaveWorkspaceConfig(&recreated))
 	require.ErrorContains(t, SaveWorkspaceSSHAgentKeys(workspace, keys), "different uid")
+}
+
+func TestInheritedAgentKeysRemainInheritedThroughStaleSaves(t *testing.T) {
+	setupTestHome(t)
+	workspace := &Workspace{ID: "inherited-agent", UID: "one", Context: config.DefaultContext}
+	require.NoError(t, SaveWorkspaceConfig(workspace))
+	stale := *workspace
+	require.NoError(
+		t,
+		SaveWorkspaceSSHAgentSelection(workspace, []string{"public-key"}, SSHAgentKeysContext),
+	)
+	require.NoError(t, SaveWorkspaceConfig(&stale))
+	loaded, err := LoadWorkspaceConfig(workspace.Context, workspace.ID)
+	require.NoError(t, err)
+	require.Equal(t, SSHAgentKeysContext, loaded.SSHAgentKeysSource)
+	require.Equal(t, []string{"public-key"}, loaded.SSHAgentKeys)
+	require.NoError(t, SaveWorkspaceSSHAgentKeys(workspace, nil))
+	require.NoError(t, SaveWorkspaceConfig(&stale))
+	loaded, err = LoadWorkspaceConfig(workspace.Context, workspace.ID)
+	require.NoError(t, err)
+	require.Equal(t, SSHAgentKeysWorkspace, loaded.SSHAgentKeysSource)
+	require.Empty(t, loaded.SSHAgentKeys)
 }
