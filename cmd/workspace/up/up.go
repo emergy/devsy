@@ -76,6 +76,8 @@ type UpCmd struct {
 	// Read via Changed() so unset is distinguishable from explicit false.
 	pullFromInsideContainerFlag bool
 	contextDevContainerSource   string
+	contextDevContainerPath     string
+	contextDevContainerID       string
 	// See cmd.runDetached.
 	Detach               bool
 	InteractivePostStart bool
