@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
+	"path/filepath"
 	"strings"
 
 	"github.com/devsy-org/devsy/pkg/log"
@@ -270,7 +272,17 @@ func (r *Repo) cloneWith(ctx context.Context, repository string, c cloneConfig) 
 	args := c.args(repository, r.path)
 	args = append(args, cloneArgsForLFS()...)
 
+	// A dockerless build may unlink the inherited working directory. Absolute
+	// sources and destinations remain usable from the volume root. Leave
+	// relative local paths dependent on their original working directory.
+	dir := ""
+	sourceIndependent := filepath.IsAbs(repository) || strings.Contains(repository, ":")
+	if _, err := os.Getwd(); errors.Is(err, os.ErrNotExist) && filepath.IsAbs(r.path) &&
+		sourceIndependent {
+		dir = filepath.VolumeName(r.path) + string(filepath.Separator)
+	}
 	_, err := r.runner.Run(ctx, RunOptions{
+		Dir:         dir,
 		Env:         env,
 		Args:        args,
 		Stdout:      pw,
