@@ -116,6 +116,7 @@ func (r *runner) importExternalGitConfig(
 	if err := config.SaveDevContainerJSON(conf); err != nil {
 		return nil, err
 	}
+	r.externalGitConfigDir = dir
 	return conf, nil
 }
 

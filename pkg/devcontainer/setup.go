@@ -340,6 +340,7 @@ func (r *runner) prepareSetupInfo(params *setupContainerParams) (*setupInfo, err
 
 func (r *runner) buildResult(params *setupContainerParams) *config.Result {
 	result := &config.Result{
+		ExternalGitConfigDir:    r.externalGitConfigDir,
 		GeneratedBuildArtifacts: r.generatedBuildArtifacts,
 		GeneratedBuildContext:   r.generatedBuildContext,
 		DevContainerConfigWithPath: &config.DevContainerConfigWithPath{
