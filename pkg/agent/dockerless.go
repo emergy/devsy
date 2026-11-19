@@ -221,6 +221,7 @@ func cleanupBuildDirectory(buildContext string) {
 func buildDockerlessArgs(binaryPath string, opts DockerlessBuildOptions) []string {
 	args := []string{"build", "--ignore-path", binaryPath}
 	args = append(args, parseIgnorePaths(opts.DockerlessOptions.IgnorePaths)...)
+	args = append(args, dockerlessSSHAgentIgnorePaths(os.Getenv("SSH_AUTH_SOCK"))...)
 	args = append(args, "--build-arg", "TARGETOS="+runtime.GOOS)
 	args = append(args, "--build-arg", "TARGETARCH="+runtime.GOARCH)
 
