@@ -623,6 +623,18 @@ func (cmd *SetupContainerCmd) cloneRepositoryIfNeeded(
 		return nil
 	}
 
+	if externalContainerGit(workspaceInfo) {
+		dir, err := externalGitConfigDir(setupInfo)
+		if err != nil {
+			return err
+		}
+		return agent.CloneExternalGitWorkspace(ctx, agent.CloneWorkspaceParams{
+			Source: &workspaceInfo.Source, AgentConfig: &workspaceInfo.Agent,
+			WorkspaceDir: setupInfo.SubstitutionContext.ContainerWorkspaceFolder,
+			Options:      workspaceInfo.CLIOptions, Reporter: reporter,
+		}, dir)
+	}
+
 	gitPath := filepath.Join(setupInfo.SubstitutionContext.ContainerWorkspaceFolder, ".git")
 	if _, err := os.Stat(gitPath); err == nil && !workspaceInfo.CLIOptions.Recreate {
 		log.Debugf(

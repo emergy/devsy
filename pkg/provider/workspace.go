@@ -353,6 +353,8 @@ type CLIOptions struct {
 	RemoteUser                 string   `json:"remoteUser,omitempty"`
 	// nil = auto-detect; true/false = force clone-in-container or bind-mount.
 	PullFromInsideContainerOverride *bool `json:"pullFromInsideContainerOverride,omitempty"`
+	// ExternalGitClone records the host bootstrap decision across OS boundaries.
+	ExternalGitClone bool `json:"externalGitClone,omitempty"`
 
 	// skip lifecycle hook options
 	SkipPostCreate       bool `json:"skipPostCreate,omitempty"`

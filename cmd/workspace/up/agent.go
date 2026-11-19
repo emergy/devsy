@@ -187,6 +187,10 @@ func (cmd *UpCmd) buildWorkspaceOptions(workspace *provider2.Workspace) provider
 	baseOptions.IDE = workspace.IDE.Name
 	baseOptions.IDEOptions = nil
 	baseOptions.Source = workspace.Source.String()
+	if provider2.ExternalGitClone(workspace, baseOptions) {
+		baseOptions.PullFromInsideContainerOverride = new(true)
+		baseOptions.ExternalGitClone = true
+	}
 	for optionName, optionValue := range workspace.IDE.Options {
 		baseOptions.IDEOptions = append(
 			baseOptions.IDEOptions,

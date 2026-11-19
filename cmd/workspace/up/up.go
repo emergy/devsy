@@ -75,6 +75,7 @@ type UpCmd struct {
 
 	// Read via Changed() so unset is distinguishable from explicit false.
 	pullFromInsideContainerFlag bool
+	contextDevContainerSource   string
 	// See cmd.runDetached.
 	Detach               bool
 	InteractivePostStart bool
@@ -163,6 +164,7 @@ func RunHeadless(
 		err     error
 	)
 	if cfg := client.WorkspaceConfig(); cfg != nil {
+		cmd.DevContainerSource = cfg.DevContainerSource
 		// Bootstrap credentials must be resolved before repository-owned
 		// secret sources are discovered
 		if err := cmd.prepareBootstrapGitToken(ctx, opts.DevsyConfig, &cfg.Source); err != nil {

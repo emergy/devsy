@@ -93,6 +93,13 @@ Only the `docker` provider supports this, and `--recreate` is rejected for these
 Pass `--home=PATH` or set `DEVSY_HOME` to change where Devsy keeps its data. Use this on WSL if a workspace tries to mount a Windows path instead of a path inside WSL.
 </Callout>
 
+## Use an external configuration
+
+An absolute `--devcontainer` path (including `~/path`) can bootstrap a Git workspace
+without cloning the source on your computer. You can set the default external file
+with the context option `DEVCONTAINER`. See [External configuration](./external-devcontainer.mdx)
+for supported configurations, path rules, and startup behavior.
+
 ## Read setup output
 
 Devsy keeps the output of the build and each lifecycle hook, such as `postCreateCommand`, after `devsy workspace up` finishes. To read it:

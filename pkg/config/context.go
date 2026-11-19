@@ -34,10 +34,16 @@ const (
 	ContextOptionWSLgDistro               = "WSLG_DISTRO"
 	ContextOptionWSLgUser                 = "WSLG_USER"
 	ContextOptionWorkspaceSync            = "WORKSPACE_SYNC"
+	ContextOptionDevContainer             = "DEVCONTAINER"
 	ContextOptionSSHAgentKeys             = "SSH_AGENT_KEYS"
 )
 
 var ContextOptions = []ContextOption{
+	{
+		Name: ContextOptionDevContainer,
+		Description: "Default external devcontainer config for workspaces without a saved selection " +
+			"(absolute path or ~/path)",
+	},
 	{
 		Name:        ContextOptionSSHAgentKeys,
 		Description: "Default forwarded SSH agent SHA256 fingerprints, comma-separated; all allows every key",

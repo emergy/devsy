@@ -308,6 +308,9 @@ func (cmd *UpCmd) prepareClientEnvironment(
 		log.Debug("running in platform mode")
 		config.MergeContextOptions(devsyConfig.Current(), os.Environ())
 	}
+	if err := cmd.resolveContextDevContainer(devsyConfig); err != nil {
+		return err
+	}
 	if err := cmd.preflightLocalValues(devsyConfig); err != nil {
 		return err
 	}
@@ -325,6 +328,7 @@ func (cmd *UpCmd) prepareResolvedWorkspaceSecrets(
 	var source *provider2.WorkspaceSource
 	if cfg := client.WorkspaceConfig(); cfg != nil {
 		source = &cfg.Source
+		cmd.DevContainerSource = cfg.DevContainerSource
 	}
 	projectSecrets, err := cmd.discoverProjectSecrets(ctx, source)
 	if err != nil {
@@ -367,19 +371,21 @@ func (cmd *UpCmd) ensureArgsForFromSnapshot(args []string) []string {
 func (cmd *UpCmd) resolveParams(
 	args []string, source *provider2.WorkspaceSource, devsyConfig *config.Config,
 ) workspace2.ResolveParams {
+	source = cmd.externalGitSource(args, source)
 	return workspace2.ResolveParams{
-		IDE:                 cmd.IDE,
-		IDEOptions:          cmd.IDEOptions,
-		Args:                args,
-		DesiredID:           cmd.ID,
-		DesiredMachine:      cmd.Machine,
-		ProviderUserOptions: cmd.ProviderOptions,
-		ReconfigureProvider: cmd.Reconfigure,
-		DevContainerImage:   cmd.DevContainerImage,
-		DevContainerPath:    cmd.DevContainerPath,
-		DevContainerID:      cmd.DevContainerID,
-		DevContainerSource:  cmd.DevContainerSource,
-		SSHConfigPath:       cmd.SSHConfigPath,
+		IDE:                       cmd.IDE,
+		IDEOptions:                cmd.IDEOptions,
+		Args:                      args,
+		DesiredID:                 cmd.ID,
+		DesiredMachine:            cmd.Machine,
+		ProviderUserOptions:       cmd.ProviderOptions,
+		ReconfigureProvider:       cmd.Reconfigure,
+		DevContainerImage:         cmd.DevContainerImage,
+		DevContainerPath:          cmd.DevContainerPath,
+		DevContainerID:            cmd.DevContainerID,
+		DevContainerSource:        cmd.DevContainerSource,
+		DefaultDevContainerSource: cmd.contextDevContainerSource,
+		SSHConfigPath:             cmd.SSHConfigPath,
 		SSHConfigIncludePath: devsyConfig.ContextOption(
 			config.ContextOptionSSHConfigIncludePath,
 		),
