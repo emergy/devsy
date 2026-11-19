@@ -142,7 +142,7 @@ func attachedLocalSecret(ctxConfig *config.ContextConfig, name string) bool {
 		if attached == secrets.LocalSourceName+"/"+name {
 			return true
 		}
-		ref, err := secrets.ParseRef(attached)
+		ref, err := secrets.BindingRef(attached)
 		if err == nil && ref.Source == secrets.LocalSourceName && ref.Name == name {
 			return true
 		}

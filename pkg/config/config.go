@@ -48,7 +48,7 @@ type ContextConfig struct {
 	// Providers holds the provider configuration
 	Providers map[string]*ProviderConfig `json:"providers,omitempty"`
 
-	// Secrets are names of stored secrets bound to this context, injected on `up`. Names only, no values.
+	// Secrets are reference bindings with optional delivery parameters, injected on up. Never values.
 	Secrets []string `json:"secrets,omitempty"`
 
 	// EnvVars are names of stored non-sensitive environment variables bound to

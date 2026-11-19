@@ -857,15 +857,13 @@ func addSecretBindings(
 	kind string,
 ) error {
 	for _, value := range values {
-		ref, err := secrets.ParseRef(value)
+		req, err := parseSecretFlag(value)
 		if err != nil {
 			return fmt.Errorf("invalid %s secret %q: %w", kind, value, err)
 		}
-		existing := byName[ref.String()]
-		byName[ref.String()] = secretRequest{
-			ref: ref, target: ref.Name,
-			session: kind == "attached" || existing.session,
-		}
+		existing := byName[req.ref.String()]
+		req.session = !req.mount && (kind == "attached" || existing.session)
+		byName[req.ref.String()] = req
 	}
 	return nil
 }
@@ -923,52 +921,11 @@ func checkDuplicateTargets(requests []secretRequest) error {
 }
 
 func parseSecretFlag(entry string) (secretRequest, error) {
-	parts := strings.Split(entry, ",")
-	ref, err := secrets.ParseRef(parts[0])
+	binding, err := secrets.ParseBinding(entry)
 	if err != nil {
 		return secretRequest{}, err
 	}
-	req := secretRequest{ref: ref}
-
-	for _, opt := range parts[1:] {
-		key, value, ok := strings.Cut(opt, "=")
-		if !ok {
-			return secretRequest{}, fmt.Errorf(
-				"invalid secret option %q, expected key=value",
-				opt,
-			)
-		}
-		if err := req.applyOption(key, value); err != nil {
-			return secretRequest{}, err
-		}
-	}
-
-	if req.target == "" {
-		req.target = req.ref.Name
-	}
-	return req, nil
-}
-
-func (req *secretRequest) applyOption(key, value string) error {
-	switch key {
-	case "type":
-		switch value {
-		case "env":
-			req.mount = false
-		case "mount":
-			req.mount = true
-		default:
-			return fmt.Errorf("invalid secret type %q, expected env or mount", value)
-		}
-	case "target":
-		if value == "" {
-			return fmt.Errorf("secret option target must not be empty")
-		}
-		req.target = value
-	default:
-		return fmt.Errorf("invalid secret option %q, expected type or target", key)
-	}
-	return nil
+	return secretRequest{ref: binding.Ref, target: binding.Target, mount: binding.Mount}, nil
 }
 
 func (cmd *UpCmd) parseWorkspaceSource() (*provider2.WorkspaceSource, error) {

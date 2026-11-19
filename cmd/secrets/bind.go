@@ -14,6 +14,8 @@ import (
 
 type AttachCmd struct {
 	*flags.GlobalFlags
+	Type   string
+	Target string
 }
 
 func NewAttachCmd(flags *flags.GlobalFlags) *cobra.Command {
@@ -23,10 +25,16 @@ func NewAttachCmd(flags *flags.GlobalFlags) *cobra.Command {
 		Short: "Bind a secret reference to the active context",
 		Args:  cobra.ExactArgs(1),
 		RunE: func(cobraCmd *cobra.Command, args []string) error {
+			if err := validateAttachFlags(cobraCmd); err != nil {
+				return err
+			}
 			return cmd.Run(cobraCmd.Context(), args[0])
 		},
 	}
 
+	attachCmd.Flags().StringVar(&cmd.Type, "type", "", "Secret delivery: env (default) or mount")
+	attachCmd.Flags().
+		StringVar(&cmd.Target, "target", "", "Environment variable name or filename under /run/secrets")
 	return attachCmd
 }
 
@@ -87,11 +95,12 @@ func rejectEnvVarConflict(
 }
 
 func (cmd *AttachCmd) Run(ctx context.Context, name string) error {
-	ref, err := secrets.ParseRef(name)
+	binding, err := cmd.requestedBinding(name)
 	if err != nil {
 		return err
 	}
-	canonical := ref.String()
+	ref := binding.Ref
+	canonical := binding.String()
 
 	unlock, err := config.LockConfig()
 	if err != nil {
@@ -113,20 +122,36 @@ func (cmd *AttachCmd) Run(ctx context.Context, name string) error {
 	return attachToContext(devsyConfig, contextName, canonical)
 }
 
-// attachToContext adds the canonical secret reference to the context and saves
-// the config. Attaching a secret that is already attached is a no-op.
+// attachToContext saves one delivery binding per reference. Identical bindings
+// are a no-op; changing type or target replaces the prior settings.
 func attachToContext(devsyConfig *config.Config, contextName, canonical string) error {
 	ctxConfig := devsyConfig.Contexts[contextName]
 	if ctxConfig == nil {
 		return fmt.Errorf("context %q doesn't exist", contextName)
 	}
-	if slices.Contains(ctxConfig.Secrets, canonical) {
+	binding, err := secrets.ParseBinding(canonical)
+	if err != nil {
+		return err
+	}
+	idx := secrets.BindingIndex(ctxConfig.Secrets, binding.Ref.String())
+	if idx >= 0 && ctxConfig.Secrets[idx] == canonical {
 		log.Infof("secret %q already attached to context %q", canonical, contextName)
 		return nil
 	}
-	ctxConfig.Secrets = append(ctxConfig.Secrets, canonical)
+	previous := ctxConfig.Secrets
+	next := slices.Clone(previous)
+	if idx >= 0 {
+		next[idx] = canonical
+	} else {
+		next = append(next, canonical)
+	}
+	if err := secrets.ValidateBindingTargets(next); err != nil {
+		return err
+	}
+	ctxConfig.Secrets = next
 
 	if err := config.SaveConfig(devsyConfig); err != nil {
+		ctxConfig.Secrets = previous
 		return fmt.Errorf("save config: %w", err)
 	}
 
@@ -174,7 +199,7 @@ func (cmd *DetachCmd) Run(_ context.Context, name string) error {
 		return fmt.Errorf("context %q doesn't exist", contextName)
 	}
 
-	idx := slices.Index(ctxConfig.Secrets, canonical)
+	idx := secrets.BindingIndex(ctxConfig.Secrets, canonical)
 	if idx < 0 {
 		log.Infof("secret %q is not attached to context %q", canonical, contextName)
 		return nil
@@ -186,5 +211,31 @@ func (cmd *DetachCmd) Run(_ context.Context, name string) error {
 	}
 
 	log.Infof("secret %q detached from context %q", canonical, contextName)
+	return nil
+}
+
+func (cmd *AttachCmd) requestedBinding(value string) (secrets.Binding, error) {
+	binding, err := secrets.ParseBinding(value)
+	if err != nil {
+		return binding, err
+	}
+	if cmd.Type != "" {
+		if err := binding.ApplyOption("type", cmd.Type); err != nil {
+			return binding, err
+		}
+	}
+	if cmd.Target != "" {
+		binding.Target = cmd.Target
+	}
+	return binding, binding.Validate()
+}
+
+func validateAttachFlags(cmd *cobra.Command) error {
+	for _, name := range []string{"type", "target"} {
+		flag := cmd.Flags().Lookup(name)
+		if flag.Changed && flag.Value.String() == "" {
+			return fmt.Errorf("--%s must not be empty", name)
+		}
+	}
 	return nil
 }

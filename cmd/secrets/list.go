@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"slices"
 	"time"
 
 	"github.com/devsy-org/devsy/cmd/flags"
@@ -45,6 +44,8 @@ type secretEntry struct {
 	Availability secrets.SecretAvailability `json:"availability"`
 	ReasonCode   string                     `json:"reasonCode,omitempty"`
 	Attached     bool                       `json:"attached"`
+	Type         string                     `json:"type,omitempty"`
+	Target       string                     `json:"target,omitempty"`
 }
 
 func (cmd *ListCmd) Run(_ context.Context) error {
@@ -106,10 +107,10 @@ func listEntries(
 			LastUsed:     formatTime(m.LastUsed),
 			Availability: inspection.Availability,
 			ReasonCode:   inspection.ReasonCode,
-			Attached:     slices.Contains(attachedNames, m.Name),
+			Attached:     secrets.BindingIndex(attachedNames, m.Name) >= 0,
 		})
 	}
-	return entries, nil
+	return appendBindingDetails(entries, attachedNames, contextName)
 }
 
 func renderPlain(entries []secretEntry) {
@@ -122,10 +123,11 @@ func renderPlain(entries []secretEntry) {
 			e.LastUsed,
 			availabilityLabel(e.Availability),
 			fmt.Sprint(e.Attached),
+			e.Type, e.Target,
 		})
 	}
 	table.Print(
-		[]string{"Name", "Backend", "Created", "Last Used", "Status", "Attached"},
+		[]string{"Name", "Backend", "Created", "Last Used", "Status", "Attached", "Type", "Target"},
 		tableEntries,
 	)
 }
@@ -160,5 +162,36 @@ func availabilityLabel(state secrets.SecretAvailability) string {
 		return "Backend unavailable"
 	default:
 		return "Unknown"
+	}
+}
+
+func appendBindingDetails(
+	entries []secretEntry,
+	values []string,
+	contextName string,
+) ([]secretEntry, error) {
+	for _, value := range values {
+		binding, err := secrets.ParseBinding(value)
+		if err != nil {
+			return nil, fmt.Errorf("invalid attached secret %q: %w", value, err)
+		}
+		if binding.Ref.Source == secrets.LocalSourceName {
+			annotateLocalBinding(entries, binding)
+			continue
+		}
+		entries = append(entries, secretEntry{
+			Name: binding.Ref.String(), Context: contextName, Backend: binding.Ref.Type,
+			Availability: secrets.SecretStateUnknown, ReasonCode: "external_source_not_inspected",
+			Attached: true, Type: binding.DeliveryType(), Target: binding.Target,
+		})
+	}
+	return entries, nil
+}
+
+func annotateLocalBinding(entries []secretEntry, binding secrets.Binding) {
+	for i := range entries {
+		if entries[i].Name == binding.Ref.Name {
+			entries[i].Type, entries[i].Target = binding.DeliveryType(), binding.Target
+		}
 	}
 }

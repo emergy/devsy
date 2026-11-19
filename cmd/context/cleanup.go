@@ -224,7 +224,7 @@ func snapshotContextSecret(
 	request contextDeleteRequest,
 	binding string,
 ) (contextSecretSnapshot, bool, error) {
-	ref, err := secrets.ParseRef(binding)
+	ref, err := secrets.BindingRef(binding)
 	if err != nil {
 		return contextSecretSnapshot{}, false, err
 	}

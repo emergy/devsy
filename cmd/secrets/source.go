@@ -199,7 +199,7 @@ func attachedSourceReferences(devsyConfig *config.Config, name string) []string 
 	}
 	var references []string
 	for _, bound := range current.Secrets {
-		ref, err := secrets2.ParseRef(bound)
+		ref, err := secrets2.BindingRef(bound)
 		if err == nil && ref.Source == name {
 			references = append(references, bound)
 		}

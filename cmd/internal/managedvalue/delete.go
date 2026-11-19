@@ -71,6 +71,7 @@ func (e *ConsistencyError) bindingName() string {
 }
 
 type removedBinding struct {
+	value    string
 	attached bool
 	index    int
 }
@@ -153,11 +154,15 @@ func removeBinding(ctxConfig *config.ContextConfig, kind BindingKind, name strin
 	}
 	bindings := bindingsFor(ctxConfig, kind)
 	index := slices.Index(*bindings, name)
+	if kind == SecretBinding {
+		index = secrets.BindingIndex(*bindings, name)
+	}
 	if index < 0 {
 		return removedBinding{}
 	}
+	value := (*bindings)[index]
 	*bindings = slices.Delete(*bindings, index, index+1)
-	return removedBinding{attached: true, index: index}
+	return removedBinding{attached: true, index: index, value: value}
 }
 
 func restoreBinding(
@@ -170,13 +175,16 @@ func restoreBinding(
 		return
 	}
 	bindings := bindingsFor(ctxConfig, kind)
+	if kind == SecretBinding && secrets.BindingIndex(*bindings, name) >= 0 {
+		return
+	}
 	if slices.Contains(*bindings, name) {
 		return
 	}
 	index := min(removed.index, len(*bindings))
 	*bindings = append(*bindings, "")
 	copy((*bindings)[index+1:], (*bindings)[index:])
-	(*bindings)[index] = name
+	(*bindings)[index] = removed.value
 }
 
 func bindingsFor(ctxConfig *config.ContextConfig, kind BindingKind) *[]string {
