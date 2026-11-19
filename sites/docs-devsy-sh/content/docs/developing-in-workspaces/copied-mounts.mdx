@@ -1,6 +1,6 @@
 ---
-title: Ownership of copied bind mounts
-sidebar_label: Copied Mounts
+title: Ownership of workspace mounts
+sidebar_label: Mount Ownership
 ---
 
 Providers such as Kubernetes cannot bind a folder from your local computer
@@ -29,8 +29,24 @@ commands, dotfiles installation, and IDE setup. It also repairs ownership on a
 later `workspace up` when a copied volume is already populated and its upload is
 skipped. A reset or another upload is not required for the ownership step.
 
-Native Docker bind mounts, named volumes, and snapshot restoration retain their
-existing ownership behavior. The workspace folder uses its separate ownership
+Additional writable `type=volume` mounts are also assigned recursively to the resolved user, on both local and remote providers. This applies to any target path, including `/data/nvim` or `/opt/cache`; `remoteUser` takes priority over `containerUser`, followed by the image user. Read-only mounts and volumes declared external are excluded.
+
+For a volume nested inside the resolved user’s home, Devsy also assigns root-owned parent directories to that user without changing their permission bits or recursively touching siblings. This repairs cases such as a root-owned `~/.cache` with mode `0700` above a Neovim cache volume. Parent repair stops at symlinks, native bind mounts, and read-only or external mount paths. Ancestors outside the user’s home retain their owners.
+
+For example:
+
+```json
+{
+  "remoteUser": "devcontainer",
+  "mounts": [
+    "type=volume,source=nvim-data,target=/home/devcontainer/.local/share/nvim",
+    "type=volume,source=nvim-cache,target=/home/devcontainer/.cache/nvim",
+    "type=volume,source=project-cache,target=/data/cache"
+  ]
+}
+```
+
+Native Docker bind mounts and snapshot restoration retain their existing ownership behavior. The workspace folder uses its separate ownership
 setup. Filesystems that refuse ownership changes produce a warning; Devsy does
 not widen file permissions to work around the refusal.
 
