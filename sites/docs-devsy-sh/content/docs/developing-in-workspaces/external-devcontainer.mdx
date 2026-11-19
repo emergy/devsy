@@ -52,8 +52,31 @@ devsy context set --context my-context \
 devsy workspace up git@example.com:team/project.git --context my-context
 ```
 
-`DEVCONTAINER` accepts only an absolute path or `~/path`, not a relative path or an
-`image:`, `id:`, or `none` selector. An empty value disables the context default:
+`DEVCONTAINER` accepts the same selectors as `workspace up --devcontainer`:
+
+| Value | Meaning |
+| --- | --- |
+| `.devcontainer/remote.json` | Configuration file relative to the project root. |
+| `/home/alice/.devcontainers/remote.json` | External configuration on the provider host. |
+| `~/.devcontainers/remote.json` | External configuration, expanding the local CLI user's home. |
+| `image:alpine:3.20` | Use the selected image instead of the project's devcontainer configuration. |
+| `id:ansible` | Select the project's named devcontainer profile. |
+| `none` | Ignore the project's devcontainer configuration and use the normal fallback. |
+
+For example, to default to a configuration inside each project:
+
+```sh
+devsy context set --context my-context \
+  -o 'DEVCONTAINER=.devcontainer/remote.json'
+```
+
+A relative path is resolved against the project, not the directory from which you
+invoke Devsy or an already running container. For Git sources it follows the same
+host-clone flow as the explicit flag. Only an absolute external file (including an
+expanded `~/path`) enables the container-side clone described on this page;
+`image:`, `id:`, and `none` retain their normal source preparation behavior.
+
+An empty value disables the context default:
 
 ```sh
 devsy context set --context my-context -o DEVCONTAINER=
@@ -62,8 +85,9 @@ devsy context set --context my-context -o DEVCONTAINER=
 The priority is **explicit devcontainer selection, saved workspace selection,
 context default, project discovery**. The context default is saved in workspaces
 without a selection, including local-folder workspaces. Changing the default does
-not replace a saved selection. Images, existing-container sources, and snapshot
-restores do not inherit it. An explicit `--devcontainer none` ignores the external
+not replace a saved selection. To change an existing workspace's saved selection,
+pass `--devcontainer` explicitly on its next `up`. Images, existing-container
+sources, and snapshot restores do not inherit the context default. An explicit `--devcontainer none` ignores the external
 default and uses the existing source preparation flow.
 
 ## Startup and repeated runs

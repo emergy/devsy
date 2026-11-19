@@ -329,6 +329,8 @@ func (cmd *UpCmd) prepareResolvedWorkspaceSecrets(
 	if cfg := client.WorkspaceConfig(); cfg != nil {
 		source = &cfg.Source
 		cmd.DevContainerSource = cfg.DevContainerSource
+		cmd.DevContainerPath = cfg.DevContainerPath
+		cmd.DevContainerID = cfg.DevContainerID
 	}
 	projectSecrets, err := cmd.discoverProjectSecrets(ctx, source)
 	if err != nil {
@@ -385,6 +387,8 @@ func (cmd *UpCmd) resolveParams(
 		DevContainerID:            cmd.DevContainerID,
 		DevContainerSource:        cmd.DevContainerSource,
 		DefaultDevContainerSource: cmd.contextDevContainerSource,
+		DefaultDevContainerPath:   cmd.contextDevContainerPath,
+		DefaultDevContainerID:     cmd.contextDevContainerID,
 		SSHConfigPath:             cmd.SSHConfigPath,
 		SSHConfigIncludePath: devsyConfig.ContextOption(
 			config.ContextOptionSSHConfigIncludePath,

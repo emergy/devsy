@@ -41,8 +41,8 @@ const (
 var ContextOptions = []ContextOption{
 	{
 		Name: ContextOptionDevContainer,
-		Description: "Default external devcontainer config for workspaces without a saved selection " +
-			"(absolute path or ~/path)",
+		Description: "Default devcontainer selection for workspaces without a saved selection " +
+			"(project path, absolute path, ~/path, image:<ref>, id:<name>, or none)",
 	},
 	{
 		Name:        ContextOptionSSHAgentKeys,

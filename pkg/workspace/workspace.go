@@ -57,6 +57,8 @@ type ResolveParams struct {
 	DevContainerID            string
 	DevContainerSource        string
 	DefaultDevContainerSource string
+	DefaultDevContainerPath   string
+	DefaultDevContainerID     string
 	SSHConfigPath             string
 	SSHConfigIncludePath      string
 	Source                    *providerpkg.WorkspaceSource
@@ -161,14 +163,16 @@ func applyDevContainerSelection(workspace *providerpkg.Workspace, params Resolve
 		return setDevContainerSelection(workspace, "", params.DevContainerPath, "")
 	case params.DevContainerID != "":
 		return setDevContainerSelection(workspace, "", "", params.DevContainerID)
-	case params.DefaultDevContainerSource != "" && inheritsExternalDevContainer(workspace):
-		return setDevContainerSelection(workspace, params.DefaultDevContainerSource, "", "")
+	case inheritsContextDevContainer(workspace) && (params.DefaultDevContainerSource != "" ||
+		params.DefaultDevContainerPath != "" || params.DefaultDevContainerID != ""):
+		return setDevContainerSelection(workspace, params.DefaultDevContainerSource,
+			params.DefaultDevContainerPath, params.DefaultDevContainerID)
 	default:
 		return false
 	}
 }
 
-func inheritsExternalDevContainer(workspace *providerpkg.Workspace) bool {
+func inheritsContextDevContainer(workspace *providerpkg.Workspace) bool {
 	return workspace.DevContainerSource == "" && workspace.DevContainerPath == "" &&
 		workspace.DevContainerID == "" && workspace.DevContainerImage == "" &&
 		workspace.DevContainerConfig == nil && workspace.Source.Image == "" &&

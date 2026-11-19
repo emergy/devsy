@@ -6,12 +6,14 @@ import (
 	"strings"
 
 	"github.com/devsy-org/devsy/pkg/config"
+	"github.com/devsy-org/devsy/pkg/devcontainer"
 	"github.com/devsy-org/devsy/pkg/file"
 	"github.com/devsy-org/devsy/pkg/git"
 	"github.com/devsy-org/devsy/pkg/provider"
 )
 
 func (cmd *UpCmd) resolveContextDevContainer(cfg *config.Config) error {
+	cmd.contextDevContainerSource, cmd.contextDevContainerPath, cmd.contextDevContainerID = "", "", ""
 	if cmd.hasDevContainerSelection() {
 		return nil
 	}
@@ -19,11 +21,13 @@ func (cmd *UpCmd) resolveContextDevContainer(cfg *config.Config) error {
 	if value == "" {
 		return nil
 	}
-	path, err := provider.ExternalDevContainerPath(value)
-	if err != nil {
+	selection := provider.CLIOptions{DevContainerSource: strings.TrimSpace(value)}
+	if err := devcontainer.ResolveSourceSpec(&selection); err != nil {
 		return fmt.Errorf("%s: %w", config.ContextOptionDevContainer, err)
 	}
-	cmd.contextDevContainerSource = path
+	cmd.contextDevContainerSource = selection.DevContainerSource
+	cmd.contextDevContainerPath = selection.DevContainerPath
+	cmd.contextDevContainerID = selection.DevContainerID
 	return nil
 }
 
