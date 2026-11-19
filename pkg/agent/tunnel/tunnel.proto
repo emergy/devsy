@@ -27,6 +27,7 @@ service Tunnel {
 
   rpc StreamWorkspace(Empty) returns (stream Chunk) {}
   rpc StreamMount(StreamMountRequest) returns (stream Chunk) {}
+  rpc BootstrapWorkspace(stream Chunk) returns (stream Chunk) {}
   rpc StreamSnapshotVolumes(Empty) returns (stream Chunk) {}
 
   rpc LifecycleTerminal(stream LifecycleTerminalRequest) returns (stream LifecycleTerminalResponse) {}
@@ -34,6 +35,7 @@ service Tunnel {
 
 message StreamMountRequest {
   string mount = 1;
+  bool bootstrap_config_only = 2;
 }
 
 message StopForwardPortRequest {

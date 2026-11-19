@@ -18,7 +18,10 @@ import (
 )
 
 type TarOptions struct {
-	Compress bool
+	// ScopePaths limits ordinary entries to these root-relative files or subtrees.
+	// Existing exclusions still apply; explicitly protected artifacts retain precedence.
+	ScopePaths []string
+	Compress   bool
 	// Docker ignore patterns relative to the archive root.
 	Excludes []string
 	// Overrides Excludes; lazy compilation prevents sharing across transfers.
@@ -91,6 +94,12 @@ func configuredArchiver(basePath string, opts TarOptions) (*Archiver, error) {
 		}
 	}
 	archiver := newArchiver(basePath, nil, matcher)
+	for _, scope := range opts.ScopePaths {
+		if !validArchivePath(scope) {
+			return nil, fmt.Errorf("invalid archive scope %q", scope)
+		}
+	}
+	archiver.scopePaths = opts.ScopePaths
 	if err := archiver.configureProtection(opts); err != nil {
 		return nil, err
 	}
@@ -116,6 +125,7 @@ func WriteTar(writer io.Writer, localPath string, compress bool) error {
 }
 
 type Archiver struct {
+	scopePaths   []string
 	basePath     string
 	writer       *tar.Writer
 	writtenFiles map[string]bool
@@ -296,7 +306,31 @@ func (a *Archiver) verifyProtectedEntriesArchived() error {
 	return nil
 }
 
+func (a *Archiver) inScope(name string) bool {
+	if len(a.scopePaths) == 0 || name == "" {
+		return true
+	}
+	if a.protectedScope(name) {
+		return true
+	}
+	for _, scope := range a.scopePaths {
+		if name == scope || strings.HasPrefix(name, scope+"/") ||
+			strings.HasPrefix(scope, name+"/") {
+			return true
+		}
+	}
+	return false
+}
+
+func (a *Archiver) protectedScope(name string) bool {
+	return a.hasProtectedDescendant(name) || slices.Contains(a.protectedPaths, name) ||
+		slices.Contains(a.protectedDirectories, name)
+}
+
 func (a *Archiver) addToArchive(relativePath string, parentInfo patternmatcher.MatchInfo) error {
+	if !a.inScope(relativePath) {
+		return nil
+	}
 	if a.writtenFiles[relativePath] {
 		return nil
 	}

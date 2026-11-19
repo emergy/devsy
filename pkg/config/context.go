@@ -34,9 +34,21 @@ const (
 	ContextOptionWSLgDistro               = "WSLG_DISTRO"
 	ContextOptionWSLgUser                 = "WSLG_USER"
 	ContextOptionWorkspaceSync            = "WORKSPACE_SYNC"
+	ContextOptionGitBootstrap             = "GIT_BOOTSTRAP"
+	ContextOptionGitBootstrapRepo         = "GIT_BOOTSTRAP_REPO"
 )
 
 var ContextOptions = []ContextOption{
+	{
+		Name:        ContextOptionGitBootstrap,
+		Description: "Default Git bootstrap followed by sync for local workspaces on first up",
+		Default:     BoolFalse,
+		Enum:        []string{BoolTrue, BoolFalse},
+	},
+	{
+		Name:        ContextOptionGitBootstrapRepo,
+		Description: "Optional clone URL override for Git bootstrap; empty uses the local repository remote",
+	},
 	{
 		Name:        ContextOptionWorkspaceSync,
 		Description: "Default background sync for local-folder workspaces on first up (saved per workspace)",

@@ -634,6 +634,12 @@ func (t *tunnelServer) StreamMount(
 	}
 
 	defer closeTransferPolicy(closePolicy)
+	if message.BootstrapConfigOnly {
+		opts, err = t.bootstrapConfigOptions(mount, opts)
+		if err != nil {
+			return err
+		}
+	}
 	buf := bufio.NewWriterSize(NewStreamWriter(stream), 10*1024)
 	err = extract.WriteTarWithOptions(buf, mount.Source, opts)
 	if err != nil {

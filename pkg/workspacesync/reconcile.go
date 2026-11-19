@@ -29,12 +29,13 @@ type Change struct {
 }
 
 type Reconciler struct {
-	Base     *Baseline
-	Initial  string
-	Delete   bool
-	DryRun   bool
-	Changes  []Change
-	OnChange func(Change)
+	Base          *Baseline
+	Initial       string
+	Delete        bool
+	DryRun        bool
+	InitialMirror bool
+	Changes       []Change
+	OnChange      func(Change)
 }
 
 // Reconcile advances a path's baseline only after both endpoints agree.
@@ -125,6 +126,9 @@ func orderedPaths(snapshots ...Snapshot) []string {
 
 func (r *Reconciler) direction(left, right, base Entry) string {
 	if !r.Base.Initialized && base.Kind == "" {
+		if r.InitialMirror {
+			return pushDirection
+		}
 		return initialDirection(left, right, r.Initial)
 	}
 	if left == base {

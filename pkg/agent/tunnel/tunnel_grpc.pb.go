@@ -39,6 +39,7 @@ const (
 	Tunnel_StopForwardPort_FullMethodName       = "/tunnel.Tunnel/StopForwardPort"
 	Tunnel_StreamWorkspace_FullMethodName       = "/tunnel.Tunnel/StreamWorkspace"
 	Tunnel_StreamMount_FullMethodName           = "/tunnel.Tunnel/StreamMount"
+	Tunnel_BootstrapWorkspace_FullMethodName    = "/tunnel.Tunnel/BootstrapWorkspace"
 	Tunnel_StreamSnapshotVolumes_FullMethodName = "/tunnel.Tunnel/StreamSnapshotVolumes"
 	Tunnel_LifecycleTerminal_FullMethodName     = "/tunnel.Tunnel/LifecycleTerminal"
 )
@@ -65,6 +66,7 @@ type TunnelClient interface {
 	StopForwardPort(ctx context.Context, in *StopForwardPortRequest, opts ...grpc.CallOption) (*StopForwardPortResponse, error)
 	StreamWorkspace(ctx context.Context, in *Empty, opts ...grpc.CallOption) (grpc.ServerStreamingClient[Chunk], error)
 	StreamMount(ctx context.Context, in *StreamMountRequest, opts ...grpc.CallOption) (grpc.ServerStreamingClient[Chunk], error)
+	BootstrapWorkspace(ctx context.Context, opts ...grpc.CallOption) (grpc.BidiStreamingClient[Chunk, Chunk], error)
 	StreamSnapshotVolumes(ctx context.Context, in *Empty, opts ...grpc.CallOption) (grpc.ServerStreamingClient[Chunk], error)
 	LifecycleTerminal(ctx context.Context, opts ...grpc.CallOption) (grpc.BidiStreamingClient[LifecycleTerminalRequest, LifecycleTerminalResponse], error)
 }
@@ -275,9 +277,22 @@ func (c *tunnelClient) StreamMount(ctx context.Context, in *StreamMountRequest, 
 // This type alias is provided for backwards compatibility with existing code that references the prior non-generic stream type by name.
 type Tunnel_StreamMountClient = grpc.ServerStreamingClient[Chunk]
 
+func (c *tunnelClient) BootstrapWorkspace(ctx context.Context, opts ...grpc.CallOption) (grpc.BidiStreamingClient[Chunk, Chunk], error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	stream, err := c.cc.NewStream(ctx, &Tunnel_ServiceDesc.Streams[2], Tunnel_BootstrapWorkspace_FullMethodName, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	x := &grpc.GenericClientStream[Chunk, Chunk]{ClientStream: stream}
+	return x, nil
+}
+
+// This type alias is provided for backwards compatibility with existing code that references the prior non-generic stream type by name.
+type Tunnel_BootstrapWorkspaceClient = grpc.BidiStreamingClient[Chunk, Chunk]
+
 func (c *tunnelClient) StreamSnapshotVolumes(ctx context.Context, in *Empty, opts ...grpc.CallOption) (grpc.ServerStreamingClient[Chunk], error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	stream, err := c.cc.NewStream(ctx, &Tunnel_ServiceDesc.Streams[2], Tunnel_StreamSnapshotVolumes_FullMethodName, cOpts...)
+	stream, err := c.cc.NewStream(ctx, &Tunnel_ServiceDesc.Streams[3], Tunnel_StreamSnapshotVolumes_FullMethodName, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -296,7 +311,7 @@ type Tunnel_StreamSnapshotVolumesClient = grpc.ServerStreamingClient[Chunk]
 
 func (c *tunnelClient) LifecycleTerminal(ctx context.Context, opts ...grpc.CallOption) (grpc.BidiStreamingClient[LifecycleTerminalRequest, LifecycleTerminalResponse], error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	stream, err := c.cc.NewStream(ctx, &Tunnel_ServiceDesc.Streams[3], Tunnel_LifecycleTerminal_FullMethodName, cOpts...)
+	stream, err := c.cc.NewStream(ctx, &Tunnel_ServiceDesc.Streams[4], Tunnel_LifecycleTerminal_FullMethodName, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -329,6 +344,7 @@ type TunnelServer interface {
 	StopForwardPort(context.Context, *StopForwardPortRequest) (*StopForwardPortResponse, error)
 	StreamWorkspace(*Empty, grpc.ServerStreamingServer[Chunk]) error
 	StreamMount(*StreamMountRequest, grpc.ServerStreamingServer[Chunk]) error
+	BootstrapWorkspace(grpc.BidiStreamingServer[Chunk, Chunk]) error
 	StreamSnapshotVolumes(*Empty, grpc.ServerStreamingServer[Chunk]) error
 	LifecycleTerminal(grpc.BidiStreamingServer[LifecycleTerminalRequest, LifecycleTerminalResponse]) error
 	mustEmbedUnimplementedTunnelServer()
@@ -394,6 +410,9 @@ func (UnimplementedTunnelServer) StreamWorkspace(*Empty, grpc.ServerStreamingSer
 }
 func (UnimplementedTunnelServer) StreamMount(*StreamMountRequest, grpc.ServerStreamingServer[Chunk]) error {
 	return status.Error(codes.Unimplemented, "method StreamMount not implemented")
+}
+func (UnimplementedTunnelServer) BootstrapWorkspace(grpc.BidiStreamingServer[Chunk, Chunk]) error {
+	return status.Error(codes.Unimplemented, "method BootstrapWorkspace not implemented")
 }
 func (UnimplementedTunnelServer) StreamSnapshotVolumes(*Empty, grpc.ServerStreamingServer[Chunk]) error {
 	return status.Error(codes.Unimplemented, "method StreamSnapshotVolumes not implemented")
@@ -732,6 +751,13 @@ func _Tunnel_StreamMount_Handler(srv interface{}, stream grpc.ServerStream) erro
 // This type alias is provided for backwards compatibility with existing code that references the prior non-generic stream type by name.
 type Tunnel_StreamMountServer = grpc.ServerStreamingServer[Chunk]
 
+func _Tunnel_BootstrapWorkspace_Handler(srv interface{}, stream grpc.ServerStream) error {
+	return srv.(TunnelServer).BootstrapWorkspace(&grpc.GenericServerStream[Chunk, Chunk]{ServerStream: stream})
+}
+
+// This type alias is provided for backwards compatibility with existing code that references the prior non-generic stream type by name.
+type Tunnel_BootstrapWorkspaceServer = grpc.BidiStreamingServer[Chunk, Chunk]
+
 func _Tunnel_StreamSnapshotVolumes_Handler(srv interface{}, stream grpc.ServerStream) error {
 	m := new(Empty)
 	if err := stream.RecvMsg(m); err != nil {
@@ -832,6 +858,12 @@ var Tunnel_ServiceDesc = grpc.ServiceDesc{
 			StreamName:    "StreamMount",
 			Handler:       _Tunnel_StreamMount_Handler,
 			ServerStreams: true,
+		},
+		{
+			StreamName:    "BootstrapWorkspace",
+			Handler:       _Tunnel_BootstrapWorkspace_Handler,
+			ServerStreams: true,
+			ClientStreams: true,
 		},
 		{
 			StreamName:    "StreamSnapshotVolumes",
