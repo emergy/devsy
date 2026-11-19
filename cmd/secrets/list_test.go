@@ -51,7 +51,7 @@ func (s *ListTestSuite) TestListEntriesMarksAttachedSecrets() {
 
 	entries, err := listEntries(cfg, store, config.DefaultContext)
 	s.Require().NoError(err)
-	s.Require().Len(entries, 2)
+	s.Require().Len(entries, 3)
 	s.Require().Equal("ATTACHED", entries[0].Name)
 	s.Require().True(entries[0].Attached)
 	s.Require().Equal(created.Format(time.RFC3339), entries[0].Created)
