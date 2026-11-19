@@ -21,3 +21,7 @@ desktop/test-results/
 __pycache__/
 *.pyc
 dist/analytics/
+
+*._ru.*
+
+*._en.*

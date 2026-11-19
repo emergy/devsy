@@ -34,9 +34,13 @@ func NewDockerCredentialsCmd(flags *flags.GlobalFlags) *cobra.Command {
 	}
 	cliflags.Add(
 		dockerCredentialsCmd,
-		cliflags.Int(&cmd.Port, names.Port, 0, "If specified, will use the given port"),
+		cliflags.Int(
+			&cmd.Port,
+			names.Port,
+			0,
+			"Credentials server port; defaults to the current user Docker configuration",
+		),
 	)
-	_ = dockerCredentialsCmd.MarkFlagRequired(names.Port)
 	return dockerCredentialsCmd
 }
 
@@ -46,7 +50,16 @@ func (cmd *DockerCredentialsCmd) Run(ctx context.Context, args []string) error {
 	}
 
 	action := args[0]
-	helper := dockercredentials.NewHelper(cmd.Port)
+	port := cmd.Port
+	if port == 0 {
+		var err error
+		port, err = dockercredentials.ContainerCredentialsPort()
+		if err != nil {
+			log.Debugf("Docker credentials endpoint unavailable: %v", err)
+			return nil
+		}
+	}
+	helper := dockercredentials.NewHelper(port)
 
 	if err := credentials.HandleCommand(helper, action, os.Stdin, os.Stdout); err != nil {
 		log.Debugf("docker credentials command: %v", err)

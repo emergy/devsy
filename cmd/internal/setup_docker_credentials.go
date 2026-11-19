@@ -2,6 +2,7 @@ package cmdinternal
 
 import (
 	"fmt"
+	"os"
 	"os/user"
 
 	"github.com/devsy-org/devsy/cmd/flags"
@@ -41,5 +42,10 @@ func (c *DockerCredentialsHelperCmd) Run(cmd *cobra.Command, _ []string) error {
 		return fmt.Errorf("get port: %w", err)
 	}
 
-	return dockercredentials.ConfigureCredentialsContainer(u.Name, port)
+	if os.Geteuid() == 0 {
+		if err := dockercredentials.InstallContainerHelper(); err != nil {
+			return err
+		}
+	}
+	return dockercredentials.ConfigureCredentialsContainer(u.Username, port)
 }
