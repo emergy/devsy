@@ -76,9 +76,14 @@ func ConfigureCredentialsContainer(userName string, port int) error {
 		configDir = filepath.Join(userHome, ".docker")
 	}
 
+	return configureContainerCredentials(userName, configDir, containerHelperPath(), port)
+}
+
+func configureContainerCredentials(userName, configDir, helperPath string, port int) error {
+	if err := checkContainerHelper(helperPath); err != nil {
+		return err
+	}
 	return configureCredentials(userName, port, credentialLayout{
-		shebang:   "#!/bin/sh",
-		targetDir: "/usr/local/bin",
 		configDir: configDir,
 	})
 }
@@ -113,7 +118,11 @@ func configureCredentials(
 		return err
 	}
 
-	if err := writeCredentialHelper(targetDir, binaryPath, shebang, port); err != nil {
+	if targetDir != "" {
+		if err := writeCredentialHelper(targetDir, binaryPath, shebang, port); err != nil {
+			return err
+		}
+	} else if err := writeContainerPort(userName, configDir, port); err != nil {
 		return err
 	}
 

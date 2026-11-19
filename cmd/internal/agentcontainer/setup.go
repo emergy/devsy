@@ -347,6 +347,8 @@ func fetchSecrets(
 }
 
 func (cmd *SetupContainerCmd) finalizeSetup(ctx context.Context, state *containerState) error {
+	installDockerCredentialHelper(state.workspaceInfo)
+
 	secretsEnv, secretsMount := state.secretsEnv, state.secretsMount
 
 	cfg := &setup.ContainerSetupConfig{
