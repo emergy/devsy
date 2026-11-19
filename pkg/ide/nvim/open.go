@@ -56,6 +56,9 @@ type uiStreams struct {
 }
 
 func openUI(ctx context.Context, p OpenParams, streams uiStreams) error {
+	if p.Stderr != nil {
+		streams.stderr = p.Stderr
+	}
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	listener, err := net.Listen("tcp", "127.0.0.1:0")

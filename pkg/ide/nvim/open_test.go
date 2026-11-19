@@ -222,3 +222,33 @@ func TestRemoteUICancellation(t *testing.T) {
 		t.Fatalf("expected cancelled session, got %v", err)
 	}
 }
+
+func TestLocalUIDiagnosticsUseSessionWriter(t *testing.T) {
+	binary := filepath.Join(t.TempDir(), "local-ui")
+	// #nosec G306 -- Private executable test fixture.
+	if err := os.WriteFile(
+		binary,
+		[]byte("#!/bin/sh\nprintf 'local UI diagnostic\\n' >&2\nexit 1\n"),
+		0o700,
+	); err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	terminal := testTerminal(t)
+	var session, console strings.Builder
+	err := openUI(ctx, OpenParams{
+		Client: testSSHClient(t), Folder: t.TempDir(),
+		Values: map[string]config.OptionValue{LocalBinaryOption: {Value: binary}},
+		Stderr: &session,
+	}, uiStreams{terminal, terminal, &console})
+	if err == nil {
+		t.Fatal("expected UI startup failure")
+	}
+	if !strings.Contains(session.String(), "local UI diagnostic") {
+		t.Fatalf("session log missing local UI stderr: %q", session.String())
+	}
+	if console.Len() != 0 {
+		t.Fatalf("local UI diagnostics reached terminal: %q", console.String())
+	}
+}

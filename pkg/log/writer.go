@@ -46,7 +46,7 @@ func (w *passthroughWriter) Write(p []byte) (int, error) {
 	defer w.mu.Unlock()
 	redacted := []byte(w.stream.RedactChunk(string(p)))
 	if len(redacted) > 0 {
-		_, _ = os.Stderr.Write(redacted)
+		_, _ = (consoleWriter{next: zapcore.AddSync(os.Stderr)}).Write(redacted)
 		_, _ = extraSinks.Write(redacted)
 	}
 	return len(p), nil
@@ -60,7 +60,7 @@ func (w *passthroughWriter) Close() error {
 	defer w.mu.Unlock()
 	if w.stream != nil {
 		if pending := w.stream.Flush(); pending != "" {
-			_, _ = os.Stderr.Write([]byte(pending))
+			_, _ = (consoleWriter{next: zapcore.AddSync(os.Stderr)}).Write([]byte(pending))
 			_, _ = extraSinks.Write([]byte(pending))
 		}
 	}

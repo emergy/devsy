@@ -150,3 +150,5 @@ You can also set an option for a single workspace with `--ide-option VERSION=...
 - `Cmd/Ctrl + N` starts the New Workspace wizard.
 - `Cmd/Ctrl + 1` to `8` jumps between the main sections.
 - `Esc` closes the open sheet, dialog, or palette.
+
+During an interactive `devsy workspace ssh` shell, background Devsy diagnostics are appended to `~/.devsy/contexts/<context>/workspaces/<workspace>/ssh.log` on your computer. The path is printed before connecting. Remote shell stdout and stderr still appear normally in the terminal. Noninteractive commands and SSH proxy mode retain their usual logging.

@@ -7,6 +7,7 @@ import (
 	"maps"
 	"os"
 	"path"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -28,6 +29,7 @@ import (
 	workspace2 "github.com/devsy-org/devsy/pkg/workspace"
 	"github.com/spf13/cobra"
 	"golang.org/x/crypto/ssh"
+	"golang.org/x/term"
 )
 
 const (
@@ -136,6 +138,24 @@ func (cmd *SSHCmd) Run(
 		cmd.Context = devsyConfig.DefaultContext
 	}
 
+	if !cmd.Stdio && cmd.Command == "" && term.IsTerminal(int(os.Stdin.Fd())) &&
+		term.IsTerminal(int(os.Stdout.Fd())) {
+		dir, err := provider.GetWorkspaceDir(client.Context(), client.WorkspaceConfig().ID)
+		if err != nil {
+			return err
+		}
+		return log.WithSessionLog(filepath.Join(dir, "ssh.log"), func() error {
+			return cmd.runConnection(ctx, devsyConfig, client)
+		})
+	}
+	return cmd.runConnection(ctx, devsyConfig, client)
+}
+
+func (cmd *SSHCmd) runConnection(
+	ctx context.Context,
+	devsyConfig *config.Config,
+	client client2.BaseWorkspaceClient,
+) error {
 	workspaceClient, ok := client.(client2.WorkspaceClient)
 	if ok {
 		return cmd.jumpContainer(ctx, devsyConfig, workspaceClient)
