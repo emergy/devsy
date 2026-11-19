@@ -3,6 +3,7 @@ package opener
 import (
 	"context"
 	"io"
+	"path/filepath"
 
 	"github.com/devsy-org/devsy/pkg/config"
 	"github.com/devsy-org/devsy/pkg/credentials"
@@ -10,6 +11,7 @@ import (
 	"github.com/devsy-org/devsy/pkg/gpg"
 	"github.com/devsy-org/devsy/pkg/ide/nvim"
 	"github.com/devsy-org/devsy/pkg/log"
+	"github.com/devsy-org/devsy/pkg/provider"
 	"github.com/devsy-org/devsy/pkg/tunnel"
 	"golang.org/x/crypto/ssh"
 	"golang.org/x/sync/errgroup"
@@ -19,6 +21,16 @@ func openNvim(ctx context.Context, values map[string]config.OptionValue, p IDEPa
 	if err := nvim.CheckLocal(ctx, values); err != nil {
 		return err
 	}
+	workspaceDir, err := provider.GetWorkspaceDir(p.Client.Context(), p.Client.WorkspaceConfig().ID)
+	if err != nil {
+		return err
+	}
+	return log.WithSessionLog(filepath.Join(workspaceDir, "nvim.log"), func() error {
+		return openNvimSession(ctx, values, p)
+	})
+}
+
+func openNvimSession(ctx context.Context, values map[string]config.OptionValue, p IDEParams) error {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	if p.SSHAuthSockID != "" {

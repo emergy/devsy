@@ -99,6 +99,8 @@ Clipboard access and opening URLs on your computer may require a clipboard
 provider or plugin that supports your terminal and remote UI arrangement; running
 a local clipboard utility from a server-side plugin does not automatically work.
 
+While the editor is attached, Devsy background logs, tunnel diagnostics, and Neovim stderr are written to `~/.devsy/contexts/<context>/workspaces/<workspace>/nvim.log` on your computer. The log is appended across sessions; Devsy prints its location before opening the editor. Normal console logging resumes after the session closes.
+
 ## Session lifetime
 
 The `devsy up` command stays attached while the UI is open. Use `:qa` to exit.
