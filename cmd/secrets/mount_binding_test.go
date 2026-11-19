@@ -49,6 +49,9 @@ func TestListMountBindingsWithoutDecryptingExternalSources(t *testing.T) {
 	}
 	entries, err := listEntries(cfg, store, config.DefaultContext)
 	require.NoError(t, err)
+	require.Len(t, entries, 1) // Default output remains compatible with Desktop.
+	entries, err = requestedListEntries(cfg, store, config.DefaultContext, true)
+	require.NoError(t, err)
 	require.Len(t, entries, 2)
 	for _, entry := range entries {
 		require.True(t, entry.Attached)

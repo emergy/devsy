@@ -16,6 +16,7 @@ import (
 
 type ListCmd struct {
 	*flags.GlobalFlags
+	Attached bool
 }
 
 func NewListCmd(flags *flags.GlobalFlags) *cobra.Command {
@@ -32,6 +33,8 @@ func NewListCmd(flags *flags.GlobalFlags) *cobra.Command {
 		},
 	}
 
+	listCmd.Flags().
+		BoolVar(&cmd.Attached, "attached", false, "List attached local and external references with delivery settings")
 	return listCmd
 }
 
@@ -58,7 +61,7 @@ func (cmd *ListCmd) Run(_ context.Context) error {
 	if err != nil {
 		return err
 	}
-	entries, err := listEntries(devsyConfig, store, contextName)
+	entries, err := requestedListEntries(devsyConfig, store, contextName, cmd.Attached)
 	if err != nil {
 		return err
 	}
@@ -110,7 +113,7 @@ func listEntries(
 			Attached:     secrets.BindingIndex(attachedNames, m.Name) >= 0,
 		})
 	}
-	return appendBindingDetails(entries, attachedNames, contextName)
+	return appendBindingDetails(entries, attachedNames, contextName, false)
 }
 
 func renderPlain(entries []secretEntry) {
@@ -169,6 +172,7 @@ func appendBindingDetails(
 	entries []secretEntry,
 	values []string,
 	contextName string,
+	includeExternal bool,
 ) ([]secretEntry, error) {
 	for _, value := range values {
 		binding, err := secrets.ParseBinding(value)
@@ -177,6 +181,9 @@ func appendBindingDetails(
 		}
 		if binding.Ref.Source == secrets.LocalSourceName {
 			annotateLocalBinding(entries, binding)
+			continue
+		}
+		if !includeExternal {
 			continue
 		}
 		entries = append(entries, secretEntry{
@@ -194,4 +201,37 @@ func annotateLocalBinding(entries []secretEntry, binding secrets.Binding) {
 			entries[i].Type, entries[i].Target = binding.DeliveryType(), binding.Target
 		}
 	}
+}
+
+func attachedEntries(
+	entries []secretEntry,
+	cfg *config.Config,
+	contextName string,
+) ([]secretEntry, error) {
+	attached := make([]secretEntry, 0, len(entries))
+	for _, entry := range entries {
+		if entry.Attached {
+			attached = append(attached, entry)
+		}
+	}
+	ctx := cfg.Contexts[contextName]
+	if ctx == nil {
+		return attached, nil
+	}
+	return appendBindingDetails(attached, ctx.Secrets, contextName, true)
+}
+
+func requestedListEntries(
+	cfg *config.Config,
+	store interface {
+		Inspect(string) ([]secrets.SecretInspection, error)
+	},
+	contextName string,
+	onlyAttached bool,
+) ([]secretEntry, error) {
+	entries, err := listEntries(cfg, store, contextName)
+	if err != nil || !onlyAttached {
+		return entries, err
+	}
+	return attachedEntries(entries, cfg, contextName)
 }
