@@ -48,6 +48,68 @@ update the remote source before the current build or repair a failed container
 setup. An existing healthy worker with the same options is reused. If its options
 differ, stop it with `workspace sync . --stop` before using `up --sync`.
 
+## Bootstrap a local workspace from Git
+
+For a large local Git checkout, use Git to populate the remote workspace and then
+transfer your local differences:
+
+```sh
+devsy workspace up . --git-bootstrap --ide none
+# Short form:
+devsy workspace up . -R --ide none
+```
+
+`--git-bootstrap` enables background sync as well. Devsy reads the current local
+branch and exact `HEAD`, and uses the fetch URL of that branch's tracking remote.
+Without a tracking remote it uses `origin`, or the sole configured remote.
+Ambiguous or missing metadata falls back to ordinary local copying.
+
+To use a different transport remotely, override only the clone URL:
+
+```sh
+devsy workspace up . -R \
+  --git-bootstrap-repo https://git.example.org/team/project.git
+```
+
+The override does not change your local remotes. The repository is cloned in a
+staging directory inside the container, on the same branch and commit. Detached
+HEAD stays detached. A first sync pass makes the synchronized remote tree match
+the local tree before lifecycle hooks and IDE startup: it sends changed and new
+files, preserves executable bits and symlinks, and applies local deletions.
+Unchanged file contents come from Git rather than your computer. The normal
+`.devsyignore` rules apply. Git metadata is not part of this sync pass. An existing
+local sync worker is stopped before bootstrap setup and restarted after successful
+setup so it cannot reconcile a partially prepared tree.
+
+If the remote branch or exact local commit is unavailable, including unpushed
+local commits, Devsy copies the local checkout normally, including its Git
+metadata. It does not push or publish local branches. Authentication, clone, or
+bootstrap-transfer failures also fall back to local copying, except cancellation.
+The selected branch and commit are reported without exposing the clone URL.
+
+The optimized startup currently applies to image-based containers with streamed
+workspace mounts. Dockerfile/Compose builds retain ordinary copying to provide
+their local build context. Native local bind mounts already expose the checkout
+and are not replaced. A populated workspace is not cloned again on ordinary
+`up` or `--recreate`; reset retains its existing workspace reset behavior.
+
+Set defaults for new local-folder workspaces:
+
+```sh
+devsy context set --context awx -o GIT_BOOTSTRAP=true
+# Optional URL override for this context:
+devsy context set --context awx \
+  -o GIT_BOOTSTRAP_REPO=https://git.example.org/team/project.git
+```
+
+The first choice and URL override are saved per workspace. Explicit CLI options
+override saved choices; saved choices override context defaults. Use
+`--git-bootstrap=false` to disable this initialization strategy, or
+`--git-bootstrap-repo=''` to clear a saved URL override and discover it locally.
+Disabling bootstrap does not disable an already enabled sync preference.
+`--sync=false` cannot be combined with enabled bootstrap. Non-local sources and
+prebuilds do not inherit the context bootstrap default.
+
 ## Set a context default
 
 Enable sync by default for the context that contains your provider:

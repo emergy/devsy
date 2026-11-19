@@ -219,6 +219,8 @@ func SaveWorkspaceConfig(workspace *Workspace) error {
 		toSave.SSHAgentKeys = committed.SSHAgentKeys
 		toSave.SSHAgentKeysSource = committed.SSHAgentKeysSource
 		toSave.SyncEnabled = committed.SyncEnabled
+		toSave.GitBootstrapEnabled = committed.GitBootstrapEnabled
+		toSave.GitBootstrapRepo = committed.GitBootstrapRepo
 	}
 
 	return saveJSON(workspaceDir, WorkspaceConfigFile, &toSave, 0o644)

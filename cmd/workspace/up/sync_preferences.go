@@ -13,6 +13,10 @@ import (
 )
 
 func (cmd *UpCmd) requestedSync() *bool {
+	if cmd.GitBootstrap && (cmd.syncFlag == nil || !cmd.syncFlag.Changed) {
+		enabled := true
+		return &enabled
+	}
 	if cmd.syncFlag != nil {
 		if !cmd.syncFlag.Changed {
 			return nil

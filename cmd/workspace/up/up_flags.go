@@ -11,6 +11,12 @@ func (cmd *UpCmd) registerFlags(upCmd *cobra.Command) {
 	upCmd.Flags().BoolVar(&cmd.Sync, "sync", false,
 		"Saved background sync choice; overrides WORKSPACE_SYNC (use --sync=false to disable)")
 	cmd.syncFlag = upCmd.Flags().Lookup("sync")
+	upCmd.Flags().
+		BoolVarP(&cmd.GitBootstrap, "git-bootstrap", "R", false, "Clone Git remotely before sync; fall back to local copying")
+	upCmd.Flags().
+		StringVar(&cmd.GitBootstrapRepo, "git-bootstrap-repo", "", "Git bootstrap clone URL override")
+	cmd.gitBootstrapFlag = upCmd.Flags().Lookup("git-bootstrap")
+	cmd.gitBootstrapRepoFlag = upCmd.Flags().Lookup("git-bootstrap-repo")
 	cmd.registerSSHFlags(upCmd)
 	cmd.registerDotfilesFlags(upCmd)
 	cmd.registerDevContainerFlags(upCmd)

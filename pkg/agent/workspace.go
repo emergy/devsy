@@ -225,13 +225,15 @@ func CreateAgentWorkspaceDir(agentDir, context, workspaceID string) (string, err
 }
 
 type CloneWorkspaceParams struct {
-	Source           *provider2.WorkspaceSource
-	AgentConfig      *provider2.ProviderAgentConfig
-	WorkspaceDir     string
-	Helper           string
-	Options          provider2.CLIOptions
-	OverwriteContent bool
-	Reporter         status.Reporter
+	// SkipIgnoreCleanup leaves filtering to the initial sync, preserving Git metadata.
+	SkipIgnoreCleanup bool
+	Source            *provider2.WorkspaceSource
+	AgentConfig       *provider2.ProviderAgentConfig
+	WorkspaceDir      string
+	Helper            string
+	Options           provider2.CLIOptions
+	OverwriteContent  bool
+	Reporter          status.Reporter
 }
 
 func CloneRepositoryForWorkspace(ctx context.Context, p CloneWorkspaceParams) error {
@@ -270,6 +272,9 @@ func cloneRepositoryForWorkspace(ctx context.Context, p CloneWorkspaceParams) er
 	}
 
 	log.Debug("cloned repository")
+	if p.SkipIgnoreCleanup {
+		return nil
+	}
 	return applyDevsyIgnore(p.WorkspaceDir)
 }
 

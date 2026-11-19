@@ -131,10 +131,11 @@ func (SetupLogResult) EnumDescriptor() ([]byte, []int) {
 }
 
 type StreamMountRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Mount         string                 `protobuf:"bytes,1,opt,name=mount,proto3" json:"mount,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state               protoimpl.MessageState `protogen:"open.v1"`
+	Mount               string                 `protobuf:"bytes,1,opt,name=mount,proto3" json:"mount,omitempty"`
+	BootstrapConfigOnly bool                   `protobuf:"varint,2,opt,name=bootstrap_config_only,json=bootstrapConfigOnly,proto3" json:"bootstrap_config_only,omitempty"`
+	unknownFields       protoimpl.UnknownFields
+	sizeCache           protoimpl.SizeCache
 }
 
 func (x *StreamMountRequest) Reset() {
@@ -172,6 +173,13 @@ func (x *StreamMountRequest) GetMount() string {
 		return x.Mount
 	}
 	return ""
+}
+
+func (x *StreamMountRequest) GetBootstrapConfigOnly() bool {
+	if x != nil {
+		return x.BootstrapConfigOnly
+	}
+	return false
 }
 
 type StopForwardPortRequest struct {
@@ -1855,9 +1863,10 @@ var File_tunnel_proto protoreflect.FileDescriptor
 
 const file_tunnel_proto_rawDesc = "" +
 	"\n" +
-	"\ftunnel.proto\x12\x06tunnel\"*\n" +
+	"\ftunnel.proto\x12\x06tunnel\"^\n" +
 	"\x12StreamMountRequest\x12\x14\n" +
-	"\x05mount\x18\x01 \x01(\tR\x05mount\",\n" +
+	"\x05mount\x18\x01 \x01(\tR\x05mount\x122\n" +
+	"\x15bootstrap_config_only\x18\x02 \x01(\bR\x13bootstrapConfigOnly\",\n" +
 	"\x16StopForwardPortRequest\x12\x12\n" +
 	"\x04port\x18\x01 \x01(\tR\x04port\"\x19\n" +
 	"\x17StopForwardPortResponse\"(\n" +
@@ -1977,7 +1986,7 @@ const file_tunnel_proto_rawDesc = "" +
 	"\x1cSETUP_LOG_RESULT_UNSPECIFIED\x10\x00\x12\x1d\n" +
 	"\x19SETUP_LOG_RESULT_ACCEPTED\x10\x01\x12\"\n" +
 	"\x1eSETUP_LOG_RESULT_RETENTION_GAP\x10\x02\x12%\n" +
-	"!SETUP_LOG_RESULT_REJECTED_INVALID\x10\x032\x9a\t\n" +
+	"!SETUP_LOG_RESULT_REJECTED_INVALID\x10\x032\xd4\t\n" +
 	"\x06Tunnel\x12&\n" +
 	"\x04Ping\x12\r.tunnel.Empty\x1a\r.tunnel.Empty\"\x00\x12*\n" +
 	"\x03Log\x12\x12.tunnel.LogMessage\x1a\r.tunnel.Empty\"\x00\x12/\n" +
@@ -1998,7 +2007,8 @@ const file_tunnel_proto_rawDesc = "" +
 	"\vForwardPort\x12\x1a.tunnel.ForwardPortRequest\x1a\x1b.tunnel.ForwardPortResponse\"\x00\x12T\n" +
 	"\x0fStopForwardPort\x12\x1e.tunnel.StopForwardPortRequest\x1a\x1f.tunnel.StopForwardPortResponse\"\x00\x123\n" +
 	"\x0fStreamWorkspace\x12\r.tunnel.Empty\x1a\r.tunnel.Chunk\"\x000\x01\x12<\n" +
-	"\vStreamMount\x12\x1a.tunnel.StreamMountRequest\x1a\r.tunnel.Chunk\"\x000\x01\x129\n" +
+	"\vStreamMount\x12\x1a.tunnel.StreamMountRequest\x1a\r.tunnel.Chunk\"\x000\x01\x128\n" +
+	"\x12BootstrapWorkspace\x12\r.tunnel.Chunk\x1a\r.tunnel.Chunk\"\x00(\x010\x01\x129\n" +
 	"\x15StreamSnapshotVolumes\x12\r.tunnel.Empty\x1a\r.tunnel.Chunk\"\x000\x01\x12^\n" +
 	"\x11LifecycleTerminal\x12 .tunnel.LifecycleTerminalRequest\x1a!.tunnel.LifecycleTerminalResponse\"\x00(\x010\x01B-Z+github.com/devsy-org/devsy/pkg/agent/tunnelb\x06proto3"
 
@@ -2084,30 +2094,32 @@ var file_tunnel_proto_depIdxs = []int32{
 	3,  // 31: tunnel.Tunnel.StopForwardPort:input_type -> tunnel.StopForwardPortRequest
 	16, // 32: tunnel.Tunnel.StreamWorkspace:input_type -> tunnel.Empty
 	2,  // 33: tunnel.Tunnel.StreamMount:input_type -> tunnel.StreamMountRequest
-	16, // 34: tunnel.Tunnel.StreamSnapshotVolumes:input_type -> tunnel.Empty
-	17, // 35: tunnel.Tunnel.LifecycleTerminal:input_type -> tunnel.LifecycleTerminalRequest
-	16, // 36: tunnel.Tunnel.Ping:output_type -> tunnel.Empty
-	16, // 37: tunnel.Tunnel.Log:output_type -> tunnel.Empty
-	16, // 38: tunnel.Tunnel.Status:output_type -> tunnel.Empty
-	15, // 39: tunnel.Tunnel.AppendSetupLogs:output_type -> tunnel.AppendSetupLogsResponse
-	16, // 40: tunnel.Tunnel.SendResult:output_type -> tunnel.Empty
-	7,  // 41: tunnel.Tunnel.DockerCredentials:output_type -> tunnel.Message
-	7,  // 42: tunnel.Tunnel.GitCredentials:output_type -> tunnel.Message
-	7,  // 43: tunnel.Tunnel.GitHubCredentials:output_type -> tunnel.Message
-	7,  // 44: tunnel.Tunnel.GitSSHSignature:output_type -> tunnel.Message
-	7,  // 45: tunnel.Tunnel.GitUser:output_type -> tunnel.Message
-	7,  // 46: tunnel.Tunnel.DevsyConfig:output_type -> tunnel.Message
-	7,  // 47: tunnel.Tunnel.GPGPublicKeys:output_type -> tunnel.Message
-	7,  // 48: tunnel.Tunnel.KubeConfig:output_type -> tunnel.Message
-	9,  // 49: tunnel.Tunnel.Secrets:output_type -> tunnel.SecretsResponse
-	6,  // 50: tunnel.Tunnel.ForwardPort:output_type -> tunnel.ForwardPortResponse
-	4,  // 51: tunnel.Tunnel.StopForwardPort:output_type -> tunnel.StopForwardPortResponse
-	10, // 52: tunnel.Tunnel.StreamWorkspace:output_type -> tunnel.Chunk
-	10, // 53: tunnel.Tunnel.StreamMount:output_type -> tunnel.Chunk
-	10, // 54: tunnel.Tunnel.StreamSnapshotVolumes:output_type -> tunnel.Chunk
-	18, // 55: tunnel.Tunnel.LifecycleTerminal:output_type -> tunnel.LifecycleTerminalResponse
-	36, // [36:56] is the sub-list for method output_type
-	16, // [16:36] is the sub-list for method input_type
+	10, // 34: tunnel.Tunnel.BootstrapWorkspace:input_type -> tunnel.Chunk
+	16, // 35: tunnel.Tunnel.StreamSnapshotVolumes:input_type -> tunnel.Empty
+	17, // 36: tunnel.Tunnel.LifecycleTerminal:input_type -> tunnel.LifecycleTerminalRequest
+	16, // 37: tunnel.Tunnel.Ping:output_type -> tunnel.Empty
+	16, // 38: tunnel.Tunnel.Log:output_type -> tunnel.Empty
+	16, // 39: tunnel.Tunnel.Status:output_type -> tunnel.Empty
+	15, // 40: tunnel.Tunnel.AppendSetupLogs:output_type -> tunnel.AppendSetupLogsResponse
+	16, // 41: tunnel.Tunnel.SendResult:output_type -> tunnel.Empty
+	7,  // 42: tunnel.Tunnel.DockerCredentials:output_type -> tunnel.Message
+	7,  // 43: tunnel.Tunnel.GitCredentials:output_type -> tunnel.Message
+	7,  // 44: tunnel.Tunnel.GitHubCredentials:output_type -> tunnel.Message
+	7,  // 45: tunnel.Tunnel.GitSSHSignature:output_type -> tunnel.Message
+	7,  // 46: tunnel.Tunnel.GitUser:output_type -> tunnel.Message
+	7,  // 47: tunnel.Tunnel.DevsyConfig:output_type -> tunnel.Message
+	7,  // 48: tunnel.Tunnel.GPGPublicKeys:output_type -> tunnel.Message
+	7,  // 49: tunnel.Tunnel.KubeConfig:output_type -> tunnel.Message
+	9,  // 50: tunnel.Tunnel.Secrets:output_type -> tunnel.SecretsResponse
+	6,  // 51: tunnel.Tunnel.ForwardPort:output_type -> tunnel.ForwardPortResponse
+	4,  // 52: tunnel.Tunnel.StopForwardPort:output_type -> tunnel.StopForwardPortResponse
+	10, // 53: tunnel.Tunnel.StreamWorkspace:output_type -> tunnel.Chunk
+	10, // 54: tunnel.Tunnel.StreamMount:output_type -> tunnel.Chunk
+	10, // 55: tunnel.Tunnel.BootstrapWorkspace:output_type -> tunnel.Chunk
+	10, // 56: tunnel.Tunnel.StreamSnapshotVolumes:output_type -> tunnel.Chunk
+	18, // 57: tunnel.Tunnel.LifecycleTerminal:output_type -> tunnel.LifecycleTerminalResponse
+	37, // [37:58] is the sub-list for method output_type
+	16, // [16:37] is the sub-list for method input_type
 	16, // [16:16] is the sub-list for extension type_name
 	16, // [16:16] is the sub-list for extension extendee
 	0,  // [0:16] is the sub-list for field type_name

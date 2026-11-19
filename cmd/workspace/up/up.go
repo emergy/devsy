@@ -52,14 +52,18 @@ type UpCmd struct {
 	DisplayName  string
 	SSHHostAlias string
 
-	ConfigureSSH       bool
-	GPGAgentForwarding bool
-	SSHTunnelMode      bool
-	IDELaunch          opener.IDELaunchMode
-	Reconfigure        bool
-	Sync               bool
-	syncFlag           *pflag.Flag
-	runSyncCommand     func(context.Context, []string) ([]byte, error)
+	ConfigureSSH         bool
+	GPGAgentForwarding   bool
+	SSHTunnelMode        bool
+	IDELaunch            opener.IDELaunchMode
+	Reconfigure          bool
+	Sync                 bool
+	GitBootstrap         bool
+	GitBootstrapRepo     string
+	gitBootstrapFlag     *pflag.Flag
+	gitBootstrapRepoFlag *pflag.Flag
+	syncFlag             *pflag.Flag
+	runSyncCommand       func(context.Context, []string) ([]byte, error)
 
 	SSHAgentKeys       []string
 	SSHConfigPath      string
@@ -320,6 +324,9 @@ func (cmd *UpCmd) runWorkspace(
 	client client2.BaseWorkspaceClient,
 ) error {
 	if err := cmd.validateInteractiveRoute(client); err != nil {
+		return err
+	}
+	if err := cmd.prepareGitBootstrap(ctx, devsyConfig, client); err != nil {
 		return err
 	}
 	if err := cmd.prepareWorkspaceSync(ctx, devsyConfig, client); err != nil {

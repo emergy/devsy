@@ -34,7 +34,9 @@ type Workspace struct {
 	SSHAgentKeys       []string `json:"sshAgentKeys,omitempty"`
 	SSHAgentKeysSource string   `json:"sshAgentKeysSource,omitempty"`
 	// SyncEnabled distinguishes a saved false choice from a workspace without a preference.
-	SyncEnabled *bool `json:"syncEnabled,omitempty"`
+	SyncEnabled         *bool   `json:"syncEnabled,omitempty"`
+	GitBootstrapEnabled *bool   `json:"gitBootstrapEnabled,omitempty"`
+	GitBootstrapRepo    *string `json:"gitBootstrapRepo,omitempty"`
 
 	// Picture is the project social media image
 	Picture string `json:"picture,omitempty"`
@@ -268,7 +270,14 @@ type LifecycleTerminalRequest struct {
 	WorkspaceUID    string `json:"workspaceUid"`
 }
 
+type GitBootstrapOptions struct {
+	Repository string `json:"repository"`
+	Branch     string `json:"branch,omitempty"`
+	Commit     string `json:"commit"`
+}
+
 type CLIOptions struct {
+	GitBootstrap *GitBootstrapOptions `json:"gitBootstrap,omitempty"`
 	// Platform are the platform options
 	Platform devsy.PlatformOptions `json:"platformOptions"`
 

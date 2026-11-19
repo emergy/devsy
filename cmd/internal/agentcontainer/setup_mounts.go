@@ -45,6 +45,12 @@ func (cmd *SetupContainerCmd) syncMounts(ctx context.Context, state *containerSt
 				continue
 			}
 		}
+		if handled, err := cmd.stageGitBootstrap(ctx, state, m); handled || err != nil {
+			if err != nil {
+				return err
+			}
+			continue
+		}
 		if !state.workspaceInfo.CLIOptions.Reset {
 			files, err := os.ReadDir(m.Target)
 			if err == nil && len(files) > 0 {

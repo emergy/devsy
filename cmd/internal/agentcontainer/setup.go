@@ -73,14 +73,16 @@ func NewSetupContainerCmd(globalFlags *flags.GlobalFlags) *cobra.Command {
 }
 
 type containerState struct {
-	workspaceInfo *provider2.ContainerWorkspaceInfo
-	setupInfo     *config.Result
-	tunnelClient  tunnel.TunnelClient
-	reporter      status.Reporter
-	secretsEnv    []string
-	secretsMount  []string
-	lifecycle     *lifecycleHandshake
-	run           *containerRun
+	gitBootstrapPending bool
+	gitBootstrapEntries map[string]bool
+	workspaceInfo       *provider2.ContainerWorkspaceInfo
+	setupInfo           *config.Result
+	tunnelClient        tunnel.TunnelClient
+	reporter            status.Reporter
+	secretsEnv          []string
+	secretsMount        []string
+	lifecycle           *lifecycleHandshake
+	run                 *containerRun
 }
 
 // Run runs the command logic.
@@ -310,6 +312,12 @@ func (cmd *SetupContainerCmd) prepareWorkspace(
 		config.GetRemoteUser(state.setupInfo),
 	)
 
+	if err := cmd.finishGitBootstrap(ctx, state); err != nil {
+		if cleanupFunc != nil {
+			cleanupFunc()
+		}
+		return err
+	}
 	cloneErr := cmd.cloneRepositoryIfNeeded(
 		ctx,
 		state.workspaceInfo,

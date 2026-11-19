@@ -36,6 +36,8 @@ const (
 	ContextOptionWorkspaceSync            = "WORKSPACE_SYNC"
 	ContextOptionDevContainer             = "DEVCONTAINER"
 	ContextOptionSSHAgentKeys             = "SSH_AGENT_KEYS"
+	ContextOptionGitBootstrap             = "GIT_BOOTSTRAP"
+	ContextOptionGitBootstrapRepo         = "GIT_BOOTSTRAP_REPO"
 )
 
 var ContextOptions = []ContextOption{
@@ -47,6 +49,16 @@ var ContextOptions = []ContextOption{
 	{
 		Name:        ContextOptionSSHAgentKeys,
 		Description: "Default forwarded SSH agent SHA256 fingerprints, comma-separated; all allows every key",
+	},
+	{
+		Name:        ContextOptionGitBootstrap,
+		Description: "Default Git bootstrap followed by sync for local workspaces on first up",
+		Default:     BoolFalse,
+		Enum:        []string{BoolTrue, BoolFalse},
+	},
+	{
+		Name:        ContextOptionGitBootstrapRepo,
+		Description: "Optional clone URL override for Git bootstrap; empty uses the local repository remote",
 	},
 	{
 		Name:        ContextOptionWorkspaceSync,
