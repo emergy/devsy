@@ -861,7 +861,12 @@ func addSecretBindings(
 		if err != nil {
 			return fmt.Errorf("invalid %s secret %q: %w", kind, value, err)
 		}
-		existing := byName[req.ref.String()]
+		existing, present := byName[req.ref.String()]
+		// Project entries are bare references, not delivery overrides. Preserve
+		// the user's context mount instead of silently exporting it as environment.
+		if kind == "project" && present {
+			continue
+		}
 		req.session = !req.mount && (kind == "attached" || existing.session)
 		byName[req.ref.String()] = req
 	}
