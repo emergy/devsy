@@ -43,3 +43,17 @@ func TestAttachedMountFlagOverrideAndCollision(t *testing.T) {
 	)
 	require.ErrorContains(t, err, "both mount to target")
 }
+
+func TestAttachedMountSurvivesProjectReferenceDefaults(t *testing.T) {
+	const ref = "sops:project/TLS_KEY"
+	requests, err := collectSecretRequests(
+		nil,
+		testConfig(ref+",type=mount,target=tls.key"),
+		[]string{ref},
+	)
+	require.NoError(t, err)
+	require.Len(t, requests, 1)
+	require.True(t, requests[0].mount)
+	require.False(t, requests[0].session)
+	require.Equal(t, "tls.key", requests[0].target)
+}
