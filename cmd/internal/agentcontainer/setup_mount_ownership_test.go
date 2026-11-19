@@ -27,7 +27,7 @@ func TestStreamedMountOwnershipRepairsExistingVolume(t *testing.T) {
 	state.setupInfo.MergedConfig.RemoteUser = owner.Username
 	private := filepath.Join(home, ".netrc")
 	require.NoError(t, os.WriteFile(private, []byte("private fixture"), 0o600))
-	outside := filepath.Join(t.TempDir(), "external")
+	outside := filepath.Join(t.TempDir(), mountExternalFixture)
 	require.NoError(t, os.WriteFile(outside, nil, 0o600))
 	require.NoError(t, os.Symlink(outside, filepath.Join(home, "external-link")))
 	workspaceOwner := fileOwner(t, workspace)
@@ -53,7 +53,7 @@ func TestStreamedMountOwnershipRepairsExistingVolume(t *testing.T) {
 }
 
 func TestStreamedMountOwnershipLeavesOtherMountsAlone(t *testing.T) {
-	for _, kind := range []string{"native", "snapshot", "named-volume"} {
+	for _, kind := range []string{"native", mountSnapshotFixture, mountReadonlyFixture, mountExternalFixture} {
 		t.Run(kind, func(t *testing.T) {
 			state, home, _ := mountOwnershipFixture(t)
 			state.setupInfo.MergedConfig.RemoteUser = "devsy-missing-mount-owner"
@@ -61,10 +61,14 @@ func TestStreamedMountOwnershipLeavesOtherMountsAlone(t *testing.T) {
 			switch kind {
 			case "native":
 				cmd.StreamMounts = false
-			case "snapshot":
+			case mountSnapshotFixture:
 				state.workspaceInfo.Source.Snapshot = "fixture-snapshot"
-			case "named-volume":
+			case mountReadonlyFixture:
 				state.setupInfo.MergedConfig.Mounts[0].Type = "volume"
+				state.setupInfo.MergedConfig.Mounts[0].Other = []string{mountReadonlyFixture}
+			case mountExternalFixture:
+				state.setupInfo.MergedConfig.Mounts[0].Type = "volume"
+				state.setupInfo.MergedConfig.Mounts[0].External = true
 			}
 			before := fileOwner(t, home)
 			require.NoError(t, cmd.chownStreamedMounts(state))
