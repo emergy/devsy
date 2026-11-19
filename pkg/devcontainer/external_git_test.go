@@ -44,6 +44,9 @@ func TestExternalGitBootstrapWithoutHostRepository(t *testing.T) {
 	require.Equal(t, "alpine:latest", conf.Image)
 	require.FileExists(t, filepath.Join(filepath.Dir(conf.Origin), ".devsy-imported"))
 	require.NoDirExists(t, filepath.Join(content, ".git"))
+	require.Equal(t, filepath.Dir(conf.Origin), r.externalGitConfigDir)
+	result := r.buildResult(&setupContainerParams{rawConfig: conf})
+	require.Equal(t, r.externalGitConfigDir, result.ExternalGitConfigDir)
 }
 
 func TestExternalGitConfigRejectsSourceDependencies(t *testing.T) {

@@ -118,6 +118,11 @@ func newSetupServer(setupInfo *config.Result, options ...Option) (*tunnelServer,
 		WithAllowKubeConfig(true),
 	)
 	tunnelServ := New(options...)
+	profile, err := externalGitProfileMount(setupInfo)
+	if err != nil {
+		return nil, err
+	}
+	tunnelServ.externalGitConfigMount = profile
 	tunnelServ.allowPlatformOptions = true
 	tunnelServ.generatedBuildArtifacts = setupInfo.GeneratedBuildArtifacts
 	tunnelServ.generatedBuildContext = setupInfo.GeneratedBuildContext
@@ -152,6 +157,7 @@ type tunnelServer struct {
 	// stream mounts
 	mounts                  []*config.Mount
 	workspaceMount          *config.Mount
+	externalGitConfigMount  *config.Mount
 	generatedBuildArtifacts []config.GeneratedBuildArtifact
 	generatedBuildContext   string
 	snapshotBuildContext    string
@@ -623,6 +629,10 @@ func (t *tunnelServer) StreamMount(
 			mount = m
 			break
 		}
+	}
+	if mount == nil && t.externalGitConfigMount != nil &&
+		t.externalGitConfigMount.String() == message.Mount {
+		mount = t.externalGitConfigMount
 	}
 	if mount == nil {
 		return fmt.Errorf("mount %s is not allowed to download", message.Mount)

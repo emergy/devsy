@@ -28,6 +28,9 @@ func (r *Result) Err() error {
 }
 
 type Result struct {
+	// ExternalGitConfigDir authorizes only the locally imported bootstrap profile.
+	ExternalGitConfigDir string `json:"-"`
+
 	// GeneratedBuildArtifacts is local transfer authority, never accepted from a remote result.
 	GeneratedBuildContext   string                   `json:"-"`
 	GeneratedBuildArtifacts []GeneratedBuildArtifact `json:"-"`

@@ -102,6 +102,7 @@ type runner struct {
 	localWorkspaceFolder    string
 	generatedBuildArtifacts []config.GeneratedBuildArtifact
 	generatedBuildContext   string
+	externalGitConfigDir    string
 
 	id       string
 	idLabels []string
