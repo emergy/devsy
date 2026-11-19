@@ -138,8 +138,7 @@ func (cmd *SSHCmd) Run(
 		cmd.Context = devsyConfig.DefaultContext
 	}
 
-	if !cmd.Stdio && cmd.Command == "" && term.IsTerminal(int(os.Stdin.Fd())) &&
-		term.IsTerminal(int(os.Stdout.Fd())) {
+	if cmd.ownsInteractiveShell() {
 		dir, err := provider.GetWorkspaceDir(client.Context(), client.WorkspaceConfig().ID)
 		if err != nil {
 			return err
@@ -149,6 +148,12 @@ func (cmd *SSHCmd) Run(
 		})
 	}
 	return cmd.runConnection(ctx, devsyConfig, client)
+}
+
+func (cmd *SSHCmd) ownsInteractiveShell() bool {
+	return !cmd.Stdio && cmd.Command == "" && len(cmd.ForwardPorts) == 0 &&
+		len(cmd.ReverseForwardPorts) == 0 && term.IsTerminal(int(os.Stdin.Fd())) &&
+		term.IsTerminal(int(os.Stdout.Fd()))
 }
 
 func (cmd *SSHCmd) runConnection(
