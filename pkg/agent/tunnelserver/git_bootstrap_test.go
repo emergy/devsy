@@ -28,7 +28,7 @@ func TestBootstrapConfigScopeHonorsIgnoreAndAuthority(t *testing.T) {
 	)
 	enabled := true
 	workspace := &provider.Workspace{GitBootstrapEnabled: &enabled}
-	mount := &config.Mount{Type: "bind", Source: root, Target: mountRPCWorkspaceTarget}
+	mount := &config.Mount{Type: mountRPCBindType, Source: root, Target: mountRPCWorkspaceTarget}
 	server := New(
 		WithWorkspace(workspace),
 		WithWorkspaceMount(mount),
@@ -60,7 +60,7 @@ func TestBootstrapConfigScopeHonorsIgnoreAndAuthority(t *testing.T) {
 func TestBootstrapWorkspaceRejectsUnauthorisedMount(t *testing.T) {
 	root := t.TempDir()
 	enabled := true
-	mount := &config.Mount{Type: "bind", Source: root, Target: mountRPCWorkspaceTarget}
+	mount := &config.Mount{Type: mountRPCBindType, Source: root, Target: mountRPCWorkspaceTarget}
 	server := New(
 		WithWorkspace(&provider.Workspace{GitBootstrapEnabled: &enabled}),
 		WithWorkspaceMount(mount),
