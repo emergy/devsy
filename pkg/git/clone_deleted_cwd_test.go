@@ -62,7 +62,12 @@ func TestCloneFromDeletedWorkingDirectory(t *testing.T) {
 	require.NoError(t, os.Remove(deleted))
 	_, err := os.Getwd()
 	require.Error(t, err)
-	destination := filepath.Join(root, "nested", "checkout")
+	workspace := filepath.Join(root, "configured-workspace")
+	require.NoError(t, os.Mkdir(workspace, 0o700))
+	destination := filepath.Join(workspace, ".devsy-git-stage-checkout")
+	recorder := &fakeRunner{}
+	require.NoError(t, At(destination, WithRunner(recorder)).Clone(t.Context(), "file://"+source))
+	require.Equal(t, workspace, recorder.calls[0].Dir)
 	// file:// forces fetch-pack/index-pack rather than the local hardlink shortcut.
 	require.NoError(t, At(destination).Clone(t.Context(), "file://"+source, WithLFSMode(LFSSkip)))
 	// #nosec G304 -- read the test-owned checkout fixture.

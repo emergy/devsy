@@ -273,13 +273,13 @@ func (r *Repo) cloneWith(ctx context.Context, repository string, c cloneConfig) 
 	args = append(args, cloneArgsForLFS()...)
 
 	// A dockerless build may unlink the inherited working directory. Absolute
-	// sources and destinations remain usable from the volume root. Leave
+	// sources and destinations remain usable from an existing destination parent. Leave
 	// relative local paths dependent on their original working directory.
 	dir := ""
 	sourceIndependent := filepath.IsAbs(repository) || strings.Contains(repository, ":")
 	if _, err := os.Getwd(); errors.Is(err, os.ErrNotExist) && filepath.IsAbs(r.path) &&
 		sourceIndependent {
-		dir = filepath.VolumeName(r.path) + string(filepath.Separator)
+		dir = cloneExistingParent(r.path)
 	}
 	_, err := r.runner.Run(ctx, RunOptions{
 		Dir:         dir,
@@ -300,4 +300,20 @@ func splitLines(b []byte) []string {
 		}
 	}
 	return lines
+}
+
+// A container-side staged clone lives directly below the configured workspace.
+// Use that workspace rather than inheriting a directory removed by the build.
+func cloneExistingParent(destination string) string {
+	dir := filepath.Dir(destination)
+	for {
+		if info, err := os.Stat(dir); err == nil && info.IsDir() {
+			return dir
+		}
+		parent := filepath.Dir(dir)
+		if parent == dir {
+			return ""
+		}
+		dir = parent
+	}
 }
